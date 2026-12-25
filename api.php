@@ -18,13 +18,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 // Konfigurasi koneksi MySQL
 $DB_HOST = 'localhost';
-$DB_NAME = 'snackimportsubb_2027';
-$DB_USER = 'root';
-$DB_PASS = ''; // Sesuaikan dengan password MySQL Anda
+$DB_PORT = '3306';
+$DB_NAME = 'u876476966_snackimportsub';
+$DB_USER = 'u876476966_snackimportsub';
+$DB_PASS = '#Ines1234567890';
 
 try {
     $pdo = new PDO(
-        "mysql:host=$DB_HOST;dbname=$DB_NAME;charset=utf8mb4",
+        "mysql:host=$DB_HOST;port=$DB_PORT;dbname=$DB_NAME;charset=utf8mb4",
         $DB_USER,
         $DB_PASS,
         [
