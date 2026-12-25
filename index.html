@@ -479,7 +479,57 @@
     }
 
     // --- 4. PRODUCT MASTER ---
+    let compressedProductImage = '';
+
+    function handleProductImageSelect(event) {
+      const file = event.target.files[0];
+      const previewEl = document.getElementById('pImgPreview');
+      const infoEl = document.getElementById('pImgInfo');
+      if (!file) {
+        compressedProductImage = '';
+        previewEl.classList.add('hidden');
+        infoEl.textContent = '';
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const maxDim = 800; // Resize maksimal 800px agar hemat space
+          let width = img.width;
+          let height = img.height;
+          if (width > maxDim || height > maxDim) {
+            if (width > height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          // Kompres ke JPEG kualitas 70%
+          compressedProductImage = canvas.toDataURL('image/jpeg', 0.7);
+          const approxKb = Math.round((compressedProductImage.length * 3) / 4 / 1024);
+          const origKb = Math.round(file.size / 1024);
+
+          previewEl.src = compressedProductImage;
+          previewEl.classList.remove('hidden');
+          infoEl.textContent = `Dikompres: ${origKb} KB → ±${approxKb} KB (${width}x${height}px)`;
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
     function viewProducts() {
+      compressedProductImage = '';
       return `
         <div class="space-y-6">
           <div class="bg-white border border-zinc-200 rounded-xl p-5">
@@ -492,14 +542,34 @@
               <div><label class="block font-medium mb-1">Modal Asli *</label><input id="pCost" type="number" step="0.01" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
               <div><label class="block font-medium mb-1">Kurs Manual *</label><input id="pRate" type="number" step="0.01" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
               <div><label class="block font-medium mb-1">Harga Jual (IDR)</label><input id="pSell" type="number" value="0" class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
-              <div class="flex items-end"><button type="submit" class="w-full px-5 py-2 bg-black text-white font-medium rounded-lg hover:bg-zinc-800">+ Simpan</button></div>
+              <div>
+                <label class="block font-medium mb-1">Foto Produk (Auto Kompres)</label>
+                <input id="pImg" type="file" accept="image/*" onchange="handleProductImageSelect(event)" class="w-full text-[11px] file:mr-2 file:py-1.5 file:px-2.5 file:rounded-md file:border-0 file:text-[11px] file:font-medium file:bg-zinc-900 file:text-white hover:file:bg-zinc-700 border border-zinc-300 rounded-lg p-1 bg-white">
+                <p id="pImgInfo" class="text-[10px] text-emerald-600 mt-1"></p>
+              </div>
+              <div class="sm:col-span-2 lg:col-span-4 flex items-center justify-between gap-4 pt-1">
+                <img id="pImgPreview" src="" alt="Preview" class="hidden w-14 h-14 object-cover rounded-lg border border-zinc-200">
+                <button type="submit" class="ml-auto px-5 py-2.5 bg-black text-white font-medium rounded-lg hover:bg-zinc-800">+ Simpan</button>
+              </div>
             </form>
           </div>
           <div class="bg-white border border-zinc-200 rounded-xl p-5 overflow-x-auto">
-            <table class="w-full text-left text-xs min-w-[600px]">
-              <thead class="border-b border-zinc-200 text-zinc-500"><tr><th class="py-2">SKU</th><th>Produk</th><th>Modal Asli</th><th>Kurs</th><th>Modal IDR</th><th>Harga Jual</th><th>Berat</th></tr></thead>
+            <table class="w-full text-left text-xs min-w-[650px]">
+              <thead class="border-b border-zinc-200 text-zinc-500"><tr><th class="py-2">Foto</th><th>SKU</th><th>Produk</th><th>Modal Asli</th><th>Kurs</th><th>Modal IDR</th><th>Harga Jual</th><th>Berat</th></tr></thead>
               <tbody class="divide-y divide-zinc-100">
-                ${db.products.length ? db.products.map(p => `<tr><td class="py-2.5 font-mono text-[11px]">${p.sku}</td><td class="font-medium">${p.name} (${p.variant})</td><td>${p.cost_original} ${p.currency}</td><td>${p.manual_rate}</td><td>${formatIDR(p.cost_idr)}</td><td class="font-semibold">${formatIDR(p.sell_price_idr)}</td><td>${p.weight_gram}g</td></tr>`).join('') : '<tr><td colspan="7" class="py-6 text-center text-zinc-400">Belum ada produk di database.</td></tr>'}
+                ${db.products.length ? db.products.map(p => `
+                  <tr class="hover:bg-zinc-50">
+                    <td class="py-2">
+                      ${p.image_url ? `<img src="${p.image_url}" alt="${p.name}" class="w-10 h-10 object-cover rounded-lg border border-zinc-200">` : `<div class="w-10 h-10 rounded-lg bg-zinc-100 border border-zinc-200 flex items-center justify-center text-[9px] text-zinc-400">No Img</div>`}
+                    </td>
+                    <td class="py-2.5 font-mono text-[11px]">${p.sku}</td>
+                    <td class="font-medium">${p.name} (${p.variant})</td>
+                    <td>${p.cost_original} ${p.currency}</td>
+                    <td>${p.manual_rate}</td>
+                    <td>${formatIDR(p.cost_idr)}</td>
+                    <td class="font-semibold">${formatIDR(p.sell_price_idr)}</td>
+                    <td>${p.weight_gram}g</td>
+                  </tr>`).join('') : '<tr><td colspan="8" class="py-6 text-center text-zinc-400">Belum ada produk di database.</td></tr>'}
               </tbody>
             </table>
           </div>
@@ -517,8 +587,9 @@
           costOriginal: Number(document.getElementById('pCost').value),
           manualRate: Number(document.getElementById('pRate').value),
           sellPriceIdr: Number(document.getElementById('pSell').value) || 0,
+          imageBase64: compressedProductImage || '',
         });
-        showToast('Produk berhasil disimpan ke MySQL!');
+        showToast('Produk & foto terkompresi berhasil disimpan!');
         await loadAllData();
       } catch (err) { showToast(err.message, 'error'); }
     }

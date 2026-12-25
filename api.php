@@ -60,7 +60,7 @@ try {
             $data = [
                 'batches'   => $pdo->query("SELECT * FROM batches ORDER BY created_at DESC")->fetchAll(),
                 'customers' => $pdo->query("SELECT * FROM customers WHERE is_active = 1 ORDER BY created_at DESC")->fetchAll(),
-                'products'  => $pdo->query("SELECT * FROM products ORDER BY created_at DESC")->fetchAll(),
+                'products'  => $pdo->query("SELECT p.*, (SELECT image_url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.created_at DESC LIMIT 1) AS image_url FROM products p ORDER BY p.created_at DESC")->fetchAll(),
                 'orders'    => $pdo->query("SELECT o.*, c.name AS customer_name FROM orders o LEFT JOIN customers c ON o.customer_id = c.id ORDER BY o.created_at DESC")->fetchAll(),
                 'purchases' => $pdo->query("SELECT * FROM purchases ORDER BY created_at DESC")->fetchAll(),
                 'trips'     => $pdo->query("SELECT * FROM trips ORDER BY created_at DESC")->fetchAll(),
@@ -169,6 +169,30 @@ try {
                 (float)$input['manualRate'], (float)($input['sellPriceIdr'] ?? 0),
                 (int)$input['weightGram']
             ]);
+
+            // Simpan gambar hasil kompresi ke folder uploads/products/ (hemat space database)
+            if (!empty($input['imageBase64'])) {
+                $base64 = $input['imageBase64'];
+                if (preg_match('/^data:image\/(\w+);base64,/', $base64, $type)) {
+                    $base64 = substr($base64, strpos($base64, ',') + 1);
+                    $ext = strtolower($type[1]) === 'png' ? 'png' : 'jpg';
+                    $decoded = base64_decode($base64);
+                    if ($decoded !== false) {
+                        $uploadDir = __DIR__ . '/uploads/products/';
+                        if (!is_dir($uploadDir)) {
+                            mkdir($uploadDir, 0755, true);
+                        }
+                        $fileName = $id . '-' . time() . '.' . $ext;
+                        $filePath = $uploadDir . $fileName;
+                        file_put_contents($filePath, $decoded);
+                        $imageUrl = 'uploads/products/' . $fileName;
+
+                        $stmtImg = $pdo->prepare("INSERT INTO product_images (id, product_id, image_url, image_type) VALUES (?, ?, ?, 'PRODUCT')");
+                        $stmtImg->execute(['IMG-' . strtoupper(uniqid()), $id, $imageUrl]);
+                    }
+                }
+            }
+
             writeAuditLog($pdo, $role, "Menambah Produk {$input['name']}");
             echo json_encode(['success' => true, 'id' => $id]);
             break;
