@@ -4,23 +4,20 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SnackImportSubb Admin Website 2027</title>
-  <!-- Tailwind CSS CDN untuk desain modern minimalist & responsif HP/Tablet/Mac -->
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    /* Styling tambahan agar scrollbar rapi di Mac/Windows */
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: #f4f4f5; }
     ::-webkit-scrollbar-thumb { background: #d4d4d8; border-radius: 9999px; }
-    ::-webkit-scrollbar-thumb:hover { background: #a1a1aa; }
   </style>
 </head>
 <body class="bg-zinc-50 text-zinc-900 font-sans antialiased">
 
   <!-- TOAST NOTIFICATION -->
-  <div id="toast" class="fixed top-4 right-4 z-50 hidden items-center gap-2 px-4 py-3 rounded-lg shadow-lg border text-sm font-medium transition-all"></div>
+  <div id="toast" class="fixed top-4 right-4 z-50 hidden items-center gap-2 px-4 py-3 rounded-lg shadow-lg border text-sm font-medium"></div>
 
   <div class="min-h-screen flex flex-col lg:flex-row">
-    <!-- MOBILE & TABLET HEADER -->
+    <!-- MOBILE HEADER -->
     <header class="lg:hidden bg-black text-white px-4 py-3 flex items-center justify-between sticky top-0 z-30">
       <div class="flex items-center gap-3">
         <button onclick="toggleSidebar()" class="p-1.5 rounded-md hover:bg-zinc-800" aria-label="Buka Menu">
@@ -28,17 +25,16 @@
         </button>
         <div>
           <h1 class="font-bold text-sm leading-none">SnackImportSubb</h1>
-          <p class="text-[10px] text-zinc-400">Admin Website 2027</p>
+          <p class="text-[10px] text-zinc-400">Admin Website 2027 (MySQL Live)</p>
         </div>
       </div>
       <span id="mobileRoleBadge" class="text-[11px] font-medium px-2.5 py-0.5 rounded bg-zinc-800 border border-zinc-700">OWNER</span>
     </header>
 
-    <!-- SIDEBAR OVERLAY (MOBILE/TABLET) -->
     <div id="sidebarOverlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black/50 z-30 hidden lg:hidden"></div>
 
-    <!-- SIDEBAR NAVIGATION (13 MODUL FINAL) -->
-    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 h-screen w-64 bg-black text-zinc-300 flex flex-col z-40 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out shrink-0">
+    <!-- SIDEBAR (13 MODUL FINAL) -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 h-screen w-64 bg-black text-zinc-300 flex flex-col z-40 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0">
       <div class="p-5 border-b border-zinc-800 flex items-center justify-between">
         <div>
           <h1 class="text-white font-bold tracking-tight text-base">SnackImportSubb</h1>
@@ -49,48 +45,40 @@
 
       <nav id="sidebarNav" class="flex-1 overflow-y-auto py-3 px-3 space-y-1"></nav>
 
-      <!-- SIMULASI / ROLE SWITCHER (OWNER & EMPLOYEE) -->
       <div class="p-4 border-t border-zinc-800 bg-zinc-950">
         <div class="text-[10px] uppercase tracking-wider text-zinc-500 font-semibold mb-2">Role Akun (RBAC)</div>
         <div class="grid grid-cols-2 gap-1.5">
           <button onclick="switchRole('OWNER')" id="btnRoleOwner" class="px-2 py-1.5 rounded text-xs font-medium bg-white text-black">OWNER</button>
           <button onclick="switchRole('EMPLOYEE')" id="btnRoleEmployee" class="px-2 py-1.5 rounded text-xs font-medium bg-zinc-900 text-zinc-400 border border-zinc-800">EMPLOYEE</button>
         </div>
-        <p id="roleHint" class="text-[10px] text-zinc-500 mt-2 leading-tight">Full access 13 modul.</p>
         <div class="mt-3 pt-2 border-t border-zinc-800 flex items-center justify-between text-[10px] text-zinc-400">
-          <span>Mode Data:</span>
-          <span id="connectionMode" class="font-semibold text-emerald-400">Local + PHP API</span>
+          <span>Database:</span>
+          <span id="dbStatus" class="font-semibold text-zinc-300">Menghubungkan...</span>
         </div>
       </div>
     </aside>
 
     <!-- MAIN CONTENT -->
     <main class="flex-1 min-w-0 flex flex-col">
-      <!-- DESKTOP / MAC HEADER -->
       <header class="hidden lg:flex items-center justify-between px-8 py-4 bg-white border-b border-zinc-200 sticky top-0 z-20">
         <div>
           <h2 id="pageTitle" class="text-lg font-semibold text-zinc-900 tracking-tight">1. Dashboard</h2>
-          <p class="text-xs text-zinc-500">SnackImportSubb • HTML5 + PHP + MySQL Ready</p>
+          <p class="text-xs text-zinc-500">100% Direct MySQL Database — Tanpa Penyimpanan Lokal</p>
         </div>
         <div class="flex items-center gap-3">
-          <span id="desktopRoleBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-zinc-100 text-zinc-800 border border-zinc-200">
-            Akun: OWNER
-          </span>
+          <button onclick="loadAllData()" class="px-3 py-1.5 text-xs font-medium border border-zinc-300 rounded-lg hover:bg-zinc-100">↻ Refresh Data</button>
+          <span id="desktopRoleBadge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-zinc-100 text-zinc-800 border border-zinc-200">Akun: OWNER</span>
         </div>
       </header>
 
-      <!-- DYNAMIC MODULE CONTAINER -->
-      <div id="appContent" class="p-4 sm:p-6 lg:p-8 flex-1 overflow-x-hidden"></div>
+      <div id="appContent" class="p-4 sm:p-6 lg:p-8 flex-1 overflow-x-hidden">
+        <div class="text-center py-12 text-sm text-zinc-500">Memuat data langsung dari database MySQL...</div>
+      </div>
     </main>
   </div>
 
   <script>
-    // =========================================================================
-    // KONFIGURASI & STATE MANAGEMENT
-    // =========================================================================
-    const API_URL = 'api.php'; // Endpoint backend PHP Anda
-    const STORAGE_KEY = 'snackimportsubb_html_2027_v1';
-
+    const API_URL = 'api.php';
     const MODULES = [
       { id: 'dashboard', label: '1. Dashboard' },
       { id: 'orders', label: '2. Order Management' },
@@ -107,55 +95,17 @@
       { id: 'settings', label: '13. Settings & Backup' },
     ];
 
-    const DEFAULT_DB = {
-      businessProfile: { name: 'SnackImportSubb', address: 'Surabaya, Jawa Timur, Indonesia' },
-      batches: [
-        { id: 'BATCH-001', name: 'Batch Guangzhou Q1 2027', country: 'China', city: 'Guangzhou' },
-        { id: 'BATCH-002', name: 'Batch Tokyo Q1 2027', country: 'Jepang', city: 'Tokyo' },
-      ],
-      manualFxSettings: [
-        { currency: 'JPY', rate: 105, note: 'Kurs manual referensi' },
-        { currency: 'CNY', rate: 2200, note: 'Kurs manual referensi' },
-        { currency: 'THB', rate: 460, note: 'Kurs manual referensi' },
-        { currency: 'IDR', rate: 1, note: 'Rupiah' },
-      ],
-      customers: [],
-      products: [],
-      orders: [],
-      purchases: [],
-      trips: [],
-      packings: [],
-      shippings: [],
-      invoices: [],
-      hppHistory: [],
-      auditLogs: [{ id: 'LOG-1', timestamp: new Date().toISOString(), actor: 'SYSTEM', action: 'Sistem diinisialisasi.' }],
+    // State hanya ada di memori halaman saat dibuka (selalu di-fetch ulang dari MySQL)
+    let db = {
+      batches: [], customers: [], products: [], orders: [],
+      purchases: [], trips: [], packings: [], shippings: [],
+      invoices: [], hppHistory: [], auditLogs: []
     };
-
-    let db = JSON.parse(localStorage.getItem(STORAGE_KEY)) || DEFAULT_DB;
     let currentRole = 'OWNER';
     let activeModule = 'dashboard';
 
-    function saveDb() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
-    }
-
-    function addLog(action) {
-      db.auditLogs.unshift({
-        id: 'LOG-' + Date.now(),
-        timestamp: new Date().toISOString(),
-        actor: currentRole,
-        action,
-      });
-      if (db.auditLogs.length > 100) db.auditLogs.pop();
-      saveDb();
-    }
-
     function formatIDR(num) {
       return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(Number(num) || 0);
-    }
-
-    function genId(prefix) {
-      return `${prefix}-${Date.now().toString(36).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
     }
 
     function showToast(msg, type = 'success') {
@@ -165,14 +115,48 @@
       }`;
       el.textContent = msg;
       el.classList.remove('hidden');
-      setTimeout(() => el.classList.add('hidden'), 3200);
+      setTimeout(() => el.classList.add('hidden'), 3500);
     }
 
     function toggleSidebar() {
-      const sb = document.getElementById('sidebar');
-      const ov = document.getElementById('sidebarOverlay');
-      sb.classList.toggle('-translate-x-full');
-      ov.classList.toggle('hidden');
+      document.getElementById('sidebar').classList.toggle('-translate-x-full');
+      document.getElementById('sidebarOverlay').classList.toggle('hidden');
+    }
+
+    async function apiRequest(action, payload = null, method = 'POST') {
+      const options = {
+        method,
+        headers: { 'Content-Type': 'application/json', 'X-Actor-Role': currentRole }
+      };
+      if (payload && method !== 'GET') {
+        options.body = JSON.stringify({ ...payload, actor_role: currentRole });
+      }
+      const res = await fetch(`${API_URL}?action=${action}`, options);
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Gagal berkomunikasi dengan database MySQL.');
+      }
+      return data;
+    }
+
+    async function loadAllData() {
+      const statusEl = document.getElementById('dbStatus');
+      try {
+        const res = await apiRequest('get_all', null, 'GET');
+        db = res.data;
+        statusEl.textContent = 'MySQL Live ●';
+        statusEl.className = 'font-semibold text-emerald-400';
+        renderModule();
+      } catch (err) {
+        statusEl.textContent = 'Terputus ●';
+        statusEl.className = 'font-semibold text-red-400';
+        document.getElementById('appContent').innerHTML = `
+          <div class="bg-white border border-red-200 rounded-xl p-6 max-w-xl mx-auto text-center">
+            <h3 class="font-bold text-red-700 text-base mb-2">Gagal Terhubung ke Database MySQL</h3>
+            <p class="text-xs text-zinc-600 mb-4">${err.message}</p>
+            <button onclick="loadAllData()" class="px-4 py-2 bg-black text-white text-xs rounded-lg">Coba Lagi</button>
+          </div>`;
+      }
     }
 
     function switchRole(role) {
@@ -185,24 +169,14 @@
       document.getElementById('btnRoleEmployee').className = role === 'EMPLOYEE'
         ? 'px-2 py-1.5 rounded text-xs font-medium bg-white text-black'
         : 'px-2 py-1.5 rounded text-xs font-medium bg-zinc-900 text-zinc-400 border border-zinc-800';
-      document.getElementById('roleHint').textContent = role === 'OWNER'
-        ? 'Full access 13 modul.'
-        : 'Hanya akses Packing Management.';
-
-      if (role === 'EMPLOYEE') {
-        activeModule = 'packing';
-        showToast('Beralih ke EMPLOYEE. Akses dibatasi ke Packing Management.');
-      } else {
-        activeModule = 'dashboard';
-        showToast('Beralih ke OWNER. Akses penuh 13 modul aktif.');
-      }
+      activeModule = role === 'EMPLOYEE' ? 'packing' : 'dashboard';
       renderSidebar();
       renderModule();
     }
 
     function navigate(modId) {
       if (currentRole === 'EMPLOYEE' && modId !== 'packing') {
-        showToast('Akses ditolak! Employee hanya bisa mengakses Packing Management.', 'error');
+        showToast('Akses ditolak! Employee hanya boleh mengakses Packing Management.', 'error');
         return;
       }
       activeModule = modId;
@@ -212,9 +186,8 @@
     }
 
     function renderSidebar() {
-      const nav = document.getElementById('sidebarNav');
       const allowed = currentRole === 'OWNER' ? MODULES : MODULES.filter(m => m.id === 'packing');
-      nav.innerHTML = allowed.map(m => `
+      document.getElementById('sidebarNav').innerHTML = allowed.map(m => `
         <button onclick="navigate('${m.id}')" class="w-full text-left px-3 py-2.5 rounded-lg text-xs font-medium transition ${
           activeModule === m.id ? 'bg-white text-black shadow-sm' : 'text-zinc-400 hover:text-white hover:bg-zinc-900'
         }">${m.label}</button>
@@ -223,22 +196,6 @@
       document.getElementById('pageTitle').textContent = found ? found.label : '';
     }
 
-    // Helper kirim ke backend PHP (opsional jika server PHP aktif)
-    async function syncToPhp(action, payload) {
-      try {
-        await fetch(`${API_URL}?action=${action}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...payload, actor_role: currentRole }),
-        });
-      } catch (e) {
-        // Jika dibuka langsung tanpa server PHP (file://), tetap jalan dengan localStorage
-      }
-    }
-
-    // =========================================================================
-    // RENDERER 13 MODUL
-    // =========================================================================
     function renderModule() {
       const root = document.getElementById('appContent');
       switch (activeModule) {
@@ -258,48 +215,46 @@
       }
     }
 
-    // 1. DASHBOARD
+    // --- 1. DASHBOARD ---
     function viewDashboard() {
-      const omzet = db.orders.reduce((s, o) => s + (o.qty * o.unitPriceIdr), 0);
+      const omzet = db.orders.reduce((s, o) => s + (Number(o.qty) * Number(o.unit_price_idr)), 0);
       const aktif = db.orders.filter(o => o.status === 'Order Aktif').length;
-      const dikirim = db.orders.filter(o => o.status === 'Sudah Dikirim').length;
-      const beli = db.purchases.reduce((s, p) => s + (p.amount * p.actualRate), 0);
-      const sisaTagihan = db.invoices.reduce((s, i) => s + Math.max(0, (i.subtotal + i.shipping - i.discount) - i.paid), 0);
+      const beli = db.purchases.reduce((s, p) => s + Number(p.total_idr || 0), 0);
+      const sisaTagihan = db.invoices.reduce((s, i) => s + Number(i.remaining_idr || 0), 0);
       return `
         <div class="space-y-6">
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div class="bg-black text-white p-5 rounded-xl"><p class="text-xs text-zinc-400">Omzet Order</p><p class="text-xl font-bold mt-1">${formatIDR(omzet)}</p><p class="text-[11px] text-zinc-400 mt-1">${db.orders.length} total order</p></div>
-            <div class="bg-white border border-zinc-200 p-5 rounded-xl"><p class="text-xs text-zinc-500">Order Aktif</p><p class="text-xl font-bold mt-1">${aktif}</p><p class="text-[11px] text-zinc-500 mt-1">${dikirim} sudah dikirim</p></div>
-            <div class="bg-white border border-zinc-200 p-5 rounded-xl"><p class="text-xs text-zinc-500">Total Pembelian Aktual</p><p class="text-xl font-bold mt-1">${formatIDR(beli)}</p><p class="text-[11px] text-zinc-500 mt-1">${db.purchases.length} transaksi</p></div>
-            <div class="bg-white border border-zinc-200 p-5 rounded-xl"><p class="text-xs text-zinc-500">Sisa Tagihan Invoice</p><p class="text-xl font-bold mt-1">${formatIDR(sisaTagihan)}</p><p class="text-[11px] text-zinc-500 mt-1">${db.invoices.length} invoice</p></div>
+            <div class="bg-white border border-zinc-200 p-5 rounded-xl"><p class="text-xs text-zinc-500">Order Aktif</p><p class="text-xl font-bold mt-1">${aktif}</p></div>
+            <div class="bg-white border border-zinc-200 p-5 rounded-xl"><p class="text-xs text-zinc-500">Total Pembelian Aktual</p><p class="text-xl font-bold mt-1">${formatIDR(beli)}</p></div>
+            <div class="bg-white border border-zinc-200 p-5 rounded-xl"><p class="text-xs text-zinc-500">Sisa Tagihan Invoice</p><p class="text-xl font-bold mt-1">${formatIDR(sisaTagihan)}</p></div>
           </div>
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div class="bg-white border border-zinc-200 rounded-xl p-5">
-              <h3 class="text-sm font-semibold mb-3">Ringkasan Operasional</h3>
+              <h3 class="text-sm font-semibold mb-3">Ringkasan Database MySQL</h3>
               <ul class="text-xs space-y-2 text-zinc-700">
                 <li class="flex justify-between py-1.5 border-b border-zinc-100"><span>Customer Terdaftar</span><span class="font-bold">${db.customers.length}</span></li>
                 <li class="flex justify-between py-1.5 border-b border-zinc-100"><span>Produk Master</span><span class="font-bold">${db.products.length}</span></li>
-                <li class="flex justify-between py-1.5 border-b border-zinc-100"><span>Data Trip & Logistics</span><span class="font-bold">${db.trips.length}</span></li>
+                <li class="flex justify-between py-1.5 border-b border-zinc-100"><span>Trip & Logistics</span><span class="font-bold">${db.trips.length}</span></li>
                 <li class="flex justify-between py-1.5"><span>Pengiriman & Tracking</span><span class="font-bold">${db.shippings.length}</span></li>
               </ul>
             </div>
             <div class="bg-white border border-zinc-200 rounded-xl p-5">
-              <h3 class="text-sm font-semibold mb-3">Recent Activities</h3>
+              <h3 class="text-sm font-semibold mb-3">Recent Activities (Audit Log)</h3>
               <div class="space-y-2 max-h-48 overflow-y-auto text-xs">
-                ${db.auditLogs.slice(0, 8).map(l => `<div class="flex justify-between gap-2 border-b border-zinc-100 pb-1.5"><span><b>[${l.actor}]</b> ${l.action}</span><span class="text-zinc-400 shrink-0">${new Date(l.timestamp).toLocaleTimeString('id-ID')}</span></div>`).join('')}
+                ${db.auditLogs.length ? db.auditLogs.slice(0, 10).map(l => `<div class="flex justify-between gap-2 border-b border-zinc-100 pb-1.5"><span><b>[${l.actor_role}]</b> ${l.action}</span><span class="text-zinc-400 shrink-0">${l.created_at}</span></div>`).join('') : '<p class="text-zinc-400">Belum ada aktivitas.</p>'}
               </div>
             </div>
           </div>
         </div>`;
     }
 
-    // 2. ORDER MANAGEMENT
+    // --- 2. ORDER MANAGEMENT ---
     function viewOrders() {
       return `
         <div class="space-y-6">
           <div class="bg-white border border-zinc-200 rounded-xl p-5">
-            <h3 class="text-sm font-semibold mb-1">Buat Order Baru</h3>
-            <p class="text-xs text-zinc-500 mb-4">Status order hanya 2: Order Aktif & Sudah Dikirim.</p>
+            <h3 class="text-sm font-semibold mb-4">Buat Order Baru (Langsung ke MySQL)</h3>
             <form onsubmit="submitOrder(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
               <div><label class="block font-medium mb-1">Customer *</label>
                 <select id="oCust" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg">
@@ -308,13 +263,13 @@
                 </select>
               </div>
               <div><label class="block font-medium mb-1">Batch *</label>
-                <select id="oBatch" class="w-full px-3 py-2 border border-zinc-300 rounded-lg">
+                <select id="oBatch" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg">
                   ${db.batches.map(b => `<option value="${b.id}">${b.name}</option>`).join('')}
                 </select>
               </div>
               <div><label class="block font-medium mb-1">Tanggal Order *</label><input id="oDate" type="date" value="${new Date().toISOString().split('T')[0]}" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
-              <div><label class="block font-medium mb-1">Nama Produk *</label><input id="oProd" required placeholder="Nastar Original" class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
-              <div><label class="block font-medium mb-1">Varian</label><input id="oVar" placeholder="Box 300gr" class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
+              <div><label class="block font-medium mb-1">Nama Produk *</label><input id="oProd" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
+              <div><label class="block font-medium mb-1">Varian</label><input id="oVar" class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
               <div><label class="block font-medium mb-1">Qty *</label><input id="oQty" type="number" min="1" value="1" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
               <div><label class="block font-medium mb-1">Harga Satuan (IDR) *</label><input id="oPrice" type="number" min="0" value="0" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
               <div class="sm:col-span-2"><label class="block font-medium mb-1">Catatan</label><input id="oNote" class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
@@ -328,62 +283,57 @@
               <tbody class="divide-y divide-zinc-100">
                 ${db.orders.length ? db.orders.map(o => `
                   <tr>
-                    <td class="py-2.5 font-medium">${o.id}<div class="text-[10px] text-zinc-400">${o.orderDate}</div></td>
-                    <td>${o.customerName}</td>
-                    <td>${o.productName} ${o.variant ? `(${o.variant})` : ''}</td>
+                    <td class="py-2.5 font-medium">${o.id}<div class="text-[10px] text-zinc-400">${o.order_date}</div></td>
+                    <td>${o.customer_name || o.customer_id}</td>
+                    <td>${o.product_name} ${o.variant ? `(${o.variant})` : ''}</td>
                     <td>${o.qty}</td>
-                    <td class="font-semibold">${formatIDR(o.qty * o.unitPriceIdr)}</td>
+                    <td class="font-semibold">${formatIDR(o.qty * o.unit_price_idr)}</td>
                     <td><span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${o.status === 'Order Aktif' ? 'bg-black text-white' : 'bg-zinc-200 text-zinc-800'}">${o.status}</span></td>
-                    <td class="text-right"><button onclick="toggleOrderStatus('${o.id}')" class="px-2.5 py-1 border border-zinc-300 rounded hover:bg-zinc-100">Ubah Status</button></td>
-                  </tr>`).join('') : '<tr><td colspan="7" class="py-6 text-center text-zinc-400">Belum ada order.</td></tr>'}
+                    <td class="text-right"><button onclick="toggleOrderStatus('${o.id}', '${o.status}')" class="px-2.5 py-1 border border-zinc-300 rounded hover:bg-zinc-100">Ubah Status</button></td>
+                  </tr>`).join('') : '<tr><td colspan="7" class="py-6 text-center text-zinc-400">Belum ada order di database.</td></tr>'}
               </tbody>
             </table>
           </div>
         </div>`;
     }
 
-    function submitOrder(e) {
+    async function submitOrder(e) {
       e.preventDefault();
-      const cust = db.customers.find(c => c.id === document.getElementById('oCust').value);
-      const order = {
-        id: genId('ORD'),
-        customerId: cust?.id || '',
-        customerName: cust?.name || '',
-        batchId: document.getElementById('oBatch').value,
-        orderDate: document.getElementById('oDate').value,
-        productName: document.getElementById('oProd').value,
-        variant: document.getElementById('oVar').value,
-        qty: Number(document.getElementById('oQty').value),
-        unitPriceIdr: Number(document.getElementById('oPrice').value),
-        note: document.getElementById('oNote').value,
-        shippingAddressSnapshot: cust?.address || '',
-        status: 'Order Aktif',
-      };
-      db.orders.unshift(order);
-      saveDb(); addLog(`Membuat Order ${order.id}`); syncToPhp('save_order', order);
-      showToast(`Order ${order.id} disimpan.`); renderModule();
+      try {
+        await apiRequest('save_order', {
+          customerId: document.getElementById('oCust').value,
+          batchId: document.getElementById('oBatch').value,
+          orderDate: document.getElementById('oDate').value,
+          productName: document.getElementById('oProd').value,
+          variant: document.getElementById('oVar').value,
+          qty: Number(document.getElementById('oQty').value),
+          unitPriceIdr: Number(document.getElementById('oPrice').value),
+          note: document.getElementById('oNote').value,
+        });
+        showToast('Order berhasil disimpan ke MySQL!');
+        await loadAllData();
+      } catch (err) { showToast(err.message, 'error'); }
     }
 
-    function toggleOrderStatus(id) {
-      const o = db.orders.find(x => x.id === id);
-      if (o) {
-        o.status = o.status === 'Order Aktif' ? 'Sudah Dikirim' : 'Order Aktif';
-        saveDb(); addLog(`Ubah status Order ${id} ke ${o.status}`); syncToPhp('toggle_order_status', { id, status: o.status });
-        showToast('Status order diperbarui.'); renderModule();
-      }
+    async function toggleOrderStatus(id, currentStatus) {
+      try {
+        const nextStatus = currentStatus === 'Order Aktif' ? 'Sudah Dikirim' : 'Order Aktif';
+        await apiRequest('toggle_order_status', { id, status: nextStatus });
+        showToast(`Status order diubah ke ${nextStatus}.`);
+        await loadAllData();
+      } catch (err) { showToast(err.message, 'error'); }
     }
 
-    // 3. CUSTOMER DATABASE
+    // --- 3. CUSTOMER DATABASE ---
     function viewCustomers() {
       return `
         <div class="space-y-6">
           <div class="bg-white border border-zinc-200 rounded-xl p-5">
-            <h3 class="text-sm font-semibold mb-1">Tambah Customer</h3>
-            <p class="text-xs text-zinc-500 mb-4">Nomor WhatsApp digunakan untuk deteksi duplikat.</p>
+            <h3 class="text-sm font-semibold mb-4">Tambah Customer (Langsung ke MySQL)</h3>
             <form onsubmit="submitCustomer(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
               <div><label class="block font-medium mb-1">Nama Customer *</label><input id="cName" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
-              <div><label class="block font-medium mb-1">Nomor WhatsApp *</label><input id="cWa" required placeholder="0812xxxxxxxx" class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
-              <div><label class="block font-medium mb-1">Kota</label><input id="cCity" placeholder="Surabaya" class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
+              <div><label class="block font-medium mb-1">Nomor WhatsApp *</label><input id="cWa" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
+              <div><label class="block font-medium mb-1">Kota</label><input id="cCity" class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
               <div class="sm:col-span-2 lg:col-span-3"><label class="block font-medium mb-1">Alamat Lengkap</label><textarea id="cAddr" rows="2" class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></textarea></div>
               <div class="sm:col-span-2 lg:col-span-3 flex justify-end"><button type="submit" class="px-5 py-2.5 bg-black text-white font-medium rounded-lg hover:bg-zinc-800">+ Simpan Customer</button></div>
             </form>
@@ -391,40 +341,35 @@
           <div class="bg-white border border-zinc-200 rounded-xl p-5 overflow-x-auto">
             <h3 class="text-sm font-semibold mb-3">Database Customer (${db.customers.length})</h3>
             <table class="w-full text-left text-xs min-w-[500px]">
-              <thead class="border-b border-zinc-200 text-zinc-500"><tr><th class="py-2">ID</th><th>Nama</th><th>WhatsApp</th><th>Kota</th><th>Alamat</th></tr></thead>
+              <thead class="border-b border-zinc-200 text-zinc-500"><tr><th class="py-2">ID</th><th>Nama</th><th>WhatsApp</th><th>Kota</th></tr></thead>
               <tbody class="divide-y divide-zinc-100">
-                ${db.customers.length ? db.customers.map(c => `<tr><td class="py-2.5 font-mono text-[11px]">${c.id}</td><td class="font-medium">${c.name}</td><td>${c.whatsapp}</td><td>${c.city || '-'}</td><td>${c.address || '-'}</td></tr>`).join('') : '<tr><td colspan="5" class="py-6 text-center text-zinc-400">Belum ada customer.</td></tr>'}
+                ${db.customers.length ? db.customers.map(c => `<tr><td class="py-2.5 font-mono text-[11px]">${c.id}</td><td class="font-medium">${c.name}</td><td>${c.whatsapp}</td><td>${c.city || '-'}</td></tr>`).join('') : '<tr><td colspan="4" class="py-6 text-center text-zinc-400">Belum ada customer di database.</td></tr>'}
               </tbody>
             </table>
           </div>
         </div>`;
     }
 
-    function submitCustomer(e) {
+    async function submitCustomer(e) {
       e.preventDefault();
-      const wa = document.getElementById('cWa').value.trim();
-      if (db.customers.some(c => c.whatsapp.replace(/\D/g, '') === wa.replace(/\D/g, ''))) {
-        showToast('Nomor WhatsApp sudah terdaftar (duplikat)!', 'error'); return;
-      }
-      const cust = {
-        id: genId('CUST'),
-        name: document.getElementById('cName').value.trim(),
-        whatsapp: wa,
-        city: document.getElementById('cCity').value.trim(),
-        address: document.getElementById('cAddr').value.trim(),
-      };
-      db.customers.unshift(cust);
-      saveDb(); addLog(`Menambah Customer ${cust.name}`); syncToPhp('save_customer', cust);
-      showToast('Customer berhasil disimpan.'); renderModule();
+      try {
+        await apiRequest('save_customer', {
+          name: document.getElementById('cName').value.trim(),
+          whatsapp: document.getElementById('cWa').value.trim(),
+          city: document.getElementById('cCity').value.trim(),
+          address: document.getElementById('cAddr').value.trim(),
+        });
+        showToast('Customer berhasil disimpan ke MySQL!');
+        await loadAllData();
+      } catch (err) { showToast(err.message, 'error'); }
     }
 
-    // 4. PRODUCT MASTER
+    // --- 4. PRODUCT MASTER ---
     function viewProducts() {
       return `
         <div class="space-y-6">
           <div class="bg-white border border-zinc-200 rounded-xl p-5">
-            <h3 class="text-sm font-semibold mb-1">Tambah Produk Master</h3>
-            <p class="text-xs text-zinc-500 mb-4">Modal IDR = Modal mata uang asli × Kurs manual.</p>
+            <h3 class="text-sm font-semibold mb-4">Tambah Produk Master (Langsung ke MySQL)</h3>
             <form onsubmit="submitProduct(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
               <div><label class="block font-medium mb-1">Nama Produk *</label><input id="pName" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
               <div><label class="block font-medium mb-1">Varian</label><input id="pVar" placeholder="Original" class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
@@ -437,56 +382,51 @@
             </form>
           </div>
           <div class="bg-white border border-zinc-200 rounded-xl p-5 overflow-x-auto">
-            <h3 class="text-sm font-semibold mb-3">Daftar Produk (${db.products.length})</h3>
             <table class="w-full text-left text-xs min-w-[600px]">
               <thead class="border-b border-zinc-200 text-zinc-500"><tr><th class="py-2">SKU</th><th>Produk</th><th>Modal Asli</th><th>Kurs</th><th>Modal IDR</th><th>Harga Jual</th><th>Berat</th></tr></thead>
               <tbody class="divide-y divide-zinc-100">
-                ${db.products.length ? db.products.map(p => `<tr><td class="py-2.5 font-mono text-[11px]">${p.sku}</td><td class="font-medium">${p.name} (${p.variant})</td><td>${p.costOriginal} ${p.currency}</td><td>${p.manualRate}</td><td>${formatIDR(p.costIdr)}</td><td class="font-semibold">${formatIDR(p.sellPriceIdr)}</td><td>${p.weightGram}g</td></tr>`).join('') : '<tr><td colspan="7" class="py-6 text-center text-zinc-400">Belum ada produk.</td></tr>'}
+                ${db.products.length ? db.products.map(p => `<tr><td class="py-2.5 font-mono text-[11px]">${p.sku}</td><td class="font-medium">${p.name} (${p.variant})</td><td>${p.cost_original} ${p.currency}</td><td>${p.manual_rate}</td><td>${formatIDR(p.cost_idr)}</td><td class="font-semibold">${formatIDR(p.sell_price_idr)}</td><td>${p.weight_gram}g</td></tr>`).join('') : '<tr><td colspan="7" class="py-6 text-center text-zinc-400">Belum ada produk di database.</td></tr>'}
               </tbody>
             </table>
           </div>
         </div>`;
     }
 
-    function submitProduct(e) {
+    async function submitProduct(e) {
       e.preventDefault();
-      const costOriginal = Number(document.getElementById('pCost').value);
-      const manualRate = Number(document.getElementById('pRate').value);
-      const prod = {
-        id: genId('PRD'),
-        sku: 'SKU-' + Math.floor(10000 + Math.random() * 90000),
-        name: document.getElementById('pName').value.trim(),
-        variant: document.getElementById('pVar').value.trim() || 'Standard',
-        currency: document.getElementById('pCur').value,
-        weightGram: Number(document.getElementById('pWeight').value),
-        costOriginal,
-        manualRate,
-        costIdr: costOriginal * manualRate,
-        sellPriceIdr: Number(document.getElementById('pSell').value) || 0,
-      };
-      db.products.unshift(prod);
-      saveDb(); addLog(`Menambah Produk ${prod.name}`); syncToPhp('save_product', prod);
-      showToast('Produk disimpan.'); renderModule();
+      try {
+        await apiRequest('save_product', {
+          name: document.getElementById('pName').value.trim(),
+          variant: document.getElementById('pVar').value.trim() || 'Standard',
+          currency: document.getElementById('pCur').value,
+          weightGram: Number(document.getElementById('pWeight').value),
+          costOriginal: Number(document.getElementById('pCost').value),
+          manualRate: Number(document.getElementById('pRate').value),
+          sellPriceIdr: Number(document.getElementById('pSell').value) || 0,
+        });
+        showToast('Produk berhasil disimpan ke MySQL!');
+        await loadAllData();
+      } catch (err) { showToast(err.message, 'error'); }
     }
 
-    // 5. DAILY PURCHASING PIVOT
+    // --- 5. DAILY PURCHASING PIVOT ---
     function viewPivot() {
       const map = {};
       db.orders.forEach(o => {
-        const k = `${o.productName.toLowerCase()}||${(o.variant || '').toLowerCase()}`;
-        if (!map[k]) map[k] = { name: o.productName, variant: o.variant || '-', need: 0, bought: 0 };
+        const k = `${o.product_name.toLowerCase()}||${(o.variant || '').toLowerCase()}`;
+        if (!map[k]) map[k] = { name: o.product_name, variant: o.variant || '-', need: 0, bought: 0 };
         map[k].need += Number(o.qty) || 0;
       });
       db.purchases.forEach(p => {
-        const k = `${p.productName.toLowerCase()}||${(p.variant || '').toLowerCase()}`;
-        if (!map[k]) map[k] = { name: p.productName, variant: p.variant || '-', need: 0, bought: 0 };
+        const k = `${p.product_name.toLowerCase()}||${(p.variant || '').toLowerCase()}`;
+        if (!map[k]) map[k] = { name: p.product_name, variant: p.variant || '-', need: 0, bought: 0 };
         map[k].bought += Number(p.qty) || 0;
       });
       const rows = Object.values(map);
       return `
         <div class="bg-white border border-zinc-200 rounded-xl p-5 overflow-x-auto">
-          <h3 class="text-sm font-semibold mb-1">Daily Purchasing Pivot (Kumulatif & Harian dari 1 Sumber Data)</h3>
-          <p class="text-xs text-zinc-500 mb-4">Varian berbeda tidak pernah digabung.</p>
+          <h3 class="text-sm font-semibold mb-1">Daily Purchasing Pivot (Live dari MySQL)</h3>
+          <p class="text-xs text-zinc-500 mb-4">Varian berbeda tidak digabung.</p>
           <table class="w-full text-left text-xs min-w-[500px]">
             <thead class="border-b border-zinc-200 text-zinc-500"><tr><th class="py-2">Produk</th><th>Varian</th><th>Harus Dibeli</th><th>Sudah Dibeli</th><th>Sisa</th><th>Status</th></tr></thead>
             <tbody class="divide-y divide-zinc-100">
@@ -494,19 +434,20 @@
                 const rem = Math.max(0, r.need - r.bought);
                 const st = r.bought >= r.need && r.need > 0 ? 'Sudah Dibeli' : r.bought > 0 ? 'Dibeli Sebagian' : 'Belum Dibeli';
                 return `<tr><td class="py-2.5 font-medium">${r.name}</td><td>${r.variant}</td><td class="font-semibold">${r.need}</td><td>${r.bought}</td><td class="font-bold">${rem}</td><td><span class="px-2 py-0.5 rounded-full bg-zinc-100">${st}</span></td></tr>`;
-              }).join('') : '<tr><td colspan="6" class="py-6 text-center text-zinc-400">Belum ada data order/pembelian.</td></tr>'}
+              }).join('') : '<tr><td colspan="6" class="py-6 text-center text-zinc-400">Belum ada data.</td></tr>'}
             </tbody>
           </table>
         </div>`;
     }
 
-    // 6. PURCHASING & SUPPLIER
+    // --- 6. PURCHASING & SUPPLIER ---
     function viewPurchasing() {
       return `
         <div class="space-y-6">
           <div class="bg-white border border-zinc-200 rounded-xl p-5">
-            <h3 class="text-sm font-semibold mb-4">Catat Transaksi Pembelian Aktual</h3>
+            <h3 class="text-sm font-semibold mb-4">Catat Transaksi Pembelian Aktual (MySQL)</h3>
             <form onsubmit="submitPurchase(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+              <div><label class="block font-medium mb-1">Batch *</label><select id="puBatch" class="w-full px-3 py-2 border border-zinc-300 rounded-lg">${db.batches.map(b => `<option value="${b.id}">${b.name}</option>`).join('')}</select></div>
               <div><label class="block font-medium mb-1">Supplier *</label><input id="puSup" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
               <div><label class="block font-medium mb-1">Produk *</label><input id="puProd" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
               <div><label class="block font-medium mb-1">Varian</label><input id="puVar" class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
@@ -514,50 +455,62 @@
               <div><label class="block font-medium mb-1">Nominal Asli *</label><input id="puAmt" type="number" step="0.01" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
               <div><label class="block font-medium mb-1">Kurs Aktual *</label><input id="puRate" type="number" step="0.01" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
               <div><label class="block font-medium mb-1">Metode</label><select id="puPay" class="w-full px-3 py-2 border border-zinc-300 rounded-lg"><option>Alipay</option><option>WeChat Pay</option><option>Cash</option><option>Credit Card</option><option>Debit Card</option><option>Bank Transfer</option><option>QRIS</option><option>Other</option></select></div>
-              <div><label class="block font-medium mb-1">Sumber Dana (Opsional)</label><input id="puSrc" placeholder="Kosong default" class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
-              <div class="sm:col-span-2 lg:col-span-4 flex justify-end"><button type="submit" class="px-5 py-2.5 bg-black text-white font-medium rounded-lg hover:bg-zinc-800">+ Simpan Pembelian</button></div>
+              <div class="sm:col-span-2"><label class="block font-medium mb-1">Sumber Dana (Opsional)</label><input id="puSrc" placeholder="Kosong default" class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
+              <div class="sm:col-span-2 flex items-end justify-end"><button type="submit" class="px-5 py-2.5 bg-black text-white font-medium rounded-lg hover:bg-zinc-800">+ Simpan Pembelian</button></div>
             </form>
+          </div>
+          <div class="bg-white border border-zinc-200 rounded-xl p-5 overflow-x-auto">
+            <table class="w-full text-left text-xs min-w-[600px]">
+              <thead class="border-b border-zinc-200 text-zinc-500"><tr><th class="py-2">Supplier</th><th>Produk</th><th>Qty</th><th>Total IDR</th><th>Metode</th></tr></thead>
+              <tbody class="divide-y divide-zinc-100">
+                ${db.purchases.length ? db.purchases.map(p => `<tr><td class="py-2.5 font-medium">${p.supplier_name}</td><td>${p.product_name}</td><td>${p.qty}</td><td class="font-semibold">${formatIDR(p.total_idr)}</td><td>${p.payment_method}</td></tr>`).join('') : '<tr><td colspan="5" class="py-6 text-center text-zinc-400">Belum ada pembelian.</td></tr>'}
+              </tbody>
+            </table>
           </div>
         </div>`;
     }
 
-    function submitPurchase(e) {
+    async function submitPurchase(e) {
       e.preventDefault();
-      const pur = {
-        id: genId('PUR'),
-        supplier: document.getElementById('puSup').value,
-        productName: document.getElementById('puProd').value,
-        variant: document.getElementById('puVar').value,
-        qty: Number(document.getElementById('puQty').value),
-        amount: Number(document.getElementById('puAmt').value),
-        actualRate: Number(document.getElementById('puRate').value),
-        paymentMethod: document.getElementById('puPay').value,
-        fundingSource: document.getElementById('puSrc').value,
-      };
-      db.purchases.unshift(pur);
-      saveDb(); addLog(`Pembelian ${pur.productName} di ${pur.supplier}`); syncToPhp('save_purchase', pur);
-      showToast('Pembelian aktual disimpan.'); renderModule();
+      try {
+        await apiRequest('save_purchase', {
+          batchId: document.getElementById('puBatch').value,
+          supplier: document.getElementById('puSup').value,
+          productName: document.getElementById('puProd').value,
+          variant: document.getElementById('puVar').value,
+          qty: Number(document.getElementById('puQty').value),
+          amount: Number(document.getElementById('puAmt').value),
+          actualRate: Number(document.getElementById('puRate').value),
+          paymentMethod: document.getElementById('puPay').value,
+          fundingSource: document.getElementById('puSrc').value,
+        });
+        showToast('Pembelian aktual tersimpan di MySQL!');
+        await loadAllData();
+      } catch (err) { showToast(err.message, 'error'); }
     }
 
-    // 7. TRIP & LOGISTICS
+    // --- 7. TRIP & LOGISTICS ---
     function viewTrips() {
       return `
         <div class="bg-white border border-zinc-200 rounded-xl p-5">
           <h3 class="text-sm font-semibold mb-1">Trip & Logistics</h3>
-          <p class="text-xs text-zinc-500 mb-4">Estimasi berat isi koper = Berat aktual koper - Berat koper kosong.</p>
-          <p class="text-xs text-zinc-600">Total trip tercatat: <b>${db.trips.length}</b>. Gunakan form di modul ini atau sambungkan ke tabel <code>trips</code> pada MySQL.</p>
+          <p class="text-xs text-zinc-500">Total trip tercatat di database MySQL: <b>${db.trips.length}</b>.</p>
         </div>`;
     }
 
-    // 8. PACKING MANAGEMENT (OWNER & EMPLOYEE)
+    // --- 8. PACKING MANAGEMENT ---
     function viewPacking() {
       return `
         <div class="space-y-6">
           <div class="bg-white border border-zinc-200 rounded-xl p-5">
-            <h3 class="text-sm font-semibold mb-1">Packing Management (Berbasis Kuantitas)</h3>
-            <p class="text-xs text-zinc-500 mb-4">Dapat diakses oleh akun OWNER dan EMPLOYEE.</p>
+            <h3 class="text-sm font-semibold mb-4">Packing Management (Langsung ke MySQL)</h3>
             <form onsubmit="submitPacking(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 text-xs">
-              <div><label class="block font-medium mb-1">Produk *</label><input id="pkProd" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
+              <div><label class="block font-medium mb-1">Order *</label>
+                <select id="pkOrdId" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg">
+                  <option value="">-- Pilih Order --</option>
+                  ${db.orders.map(o => `<option value="${o.id}">${o.id} - ${o.product_name} (x${o.qty})</option>`).join('')}
+                </select>
+              </div>
               <div><label class="block font-medium mb-1">Dipesan</label><input id="pkOrd" type="number" value="1" class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
               <div><label class="block font-medium mb-1">Tersedia</label><input id="pkAvail" type="number" value="1" class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
               <div><label class="block font-medium mb-1">Dipacking</label><input id="pkPack" type="number" value="1" class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
@@ -566,108 +519,86 @@
           </div>
           <div class="bg-white border border-zinc-200 rounded-xl p-5 overflow-x-auto">
             <table class="w-full text-left text-xs">
-              <thead class="border-b border-zinc-200 text-zinc-500"><tr><th class="py-2">Produk</th><th>Dipesan</th><th>Tersedia</th><th>Dipacking</th><th>Kekurangan</th></tr></thead>
+              <thead class="border-b border-zinc-200 text-zinc-500"><tr><th class="py-2">Order ID</th><th>Dipesan</th><th>Tersedia</th><th>Dipacking</th><th>Kekurangan</th></tr></thead>
               <tbody class="divide-y divide-zinc-100">
-                ${db.packings.length ? db.packings.map(p => `<tr><td class="py-2.5 font-medium">${p.productName}</td><td>${p.ordered}</td><td>${p.available}</td><td>${p.packed}</td><td class="font-bold">${Math.max(0, p.ordered - p.packed)}</td></tr>`).join('') : '<tr><td colspan="5" class="py-6 text-center text-zinc-400">Belum ada data packing.</td></tr>'}
+                ${db.packings.length ? db.packings.map(p => `<tr><td class="py-2.5 font-medium">${p.order_id}</td><td>${p.qty_ordered}</td><td>${p.qty_available}</td><td>${p.qty_packed}</td><td class="font-bold">${p.qty_shortage}</td></tr>`).join('') : '<tr><td colspan="5" class="py-6 text-center text-zinc-400">Belum ada data packing.</td></tr>'}
               </tbody>
             </table>
           </div>
         </div>`;
     }
 
-    function submitPacking(e) {
+    async function submitPacking(e) {
       e.preventDefault();
-      const pk = {
-        id: genId('PCK'),
-        productName: document.getElementById('pkProd').value,
-        ordered: Number(document.getElementById('pkOrd').value),
-        available: Number(document.getElementById('pkAvail').value),
-        packed: Number(document.getElementById('pkPack').value),
-      };
-      db.packings.unshift(pk);
-      saveDb(); addLog(`Update Packing ${pk.productName}`); syncToPhp('save_packing', pk);
-      showToast('Data packing disimpan.'); renderModule();
+      try {
+        await apiRequest('save_packing', {
+          orderId: document.getElementById('pkOrdId').value,
+          ordered: Number(document.getElementById('pkOrd').value),
+          available: Number(document.getElementById('pkAvail').value),
+          packed: Number(document.getElementById('pkPack').value),
+        });
+        showToast('Data packing berhasil disimpan ke MySQL!');
+        await loadAllData();
+      } catch (err) { showToast(err.message, 'error'); }
     }
 
-    // 9. SHIPPING & TRACKING
+    // --- 9. SHIPPING & TRACKING ---
     function viewShipping() {
-      return `
-        <div class="bg-white border border-zinc-200 rounded-xl p-5">
-          <h3 class="text-sm font-semibold mb-1">Shipping & Tracking</h3>
-          <p class="text-xs text-zinc-500">Pilihan kurir: J&T, Lion Parcel, Other. Total pengiriman: <b>${db.shippings.length}</b>.</p>
-        </div>`;
+      return `<div class="bg-white border border-zinc-200 rounded-xl p-5"><h3 class="text-sm font-semibold">Shipping & Tracking</h3><p class="text-xs text-zinc-500 mt-1">Total pengiriman di database MySQL: <b>${db.shippings.length}</b>.</p></div>`;
     }
 
-    // 10. INVOICE & PAYMENT
+    // --- 10. INVOICE & PAYMENT ---
     function viewInvoices() {
-      return `
-        <div class="bg-white border border-zinc-200 rounded-xl p-5">
-          <h3 class="text-sm font-semibold mb-1">Invoice & Payment (IDR)</h3>
-          <p class="text-xs text-zinc-500">Total Invoice = Subtotal Barang + Ongkir Manual - Diskon. Total invoice: <b>${db.invoices.length}</b>.</p>
-        </div>`;
+      return `<div class="bg-white border border-zinc-200 rounded-xl p-5"><h3 class="text-sm font-semibold">Invoice & Payment</h3><p class="text-xs text-zinc-500 mt-1">Total invoice di database MySQL: <b>${db.invoices.length}</b>.</p></div>`;
     }
 
-    // 11. FINANCE & ACCOUNTING (HANYA KALKULATOR HPP PER KG)
+    // --- 11. FINANCE & ACCOUNTING (HPP PER KG) ---
     function viewFinance() {
       return `
         <div class="bg-white border border-zinc-200 rounded-xl p-5">
           <h3 class="text-sm font-semibold mb-1">Kalkulator HPP per KG</h3>
           <p class="text-xs text-zinc-500 mb-4">Rumus: HPP tambahan per KG = Total Biaya Perjalanan ÷ Total Berat Barang (KG).</p>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs mb-4">
-            <div><label class="block font-medium mb-1">Total Biaya Perjalanan (IDR)</label><input id="fCost" type="number" oninput="calcHpp()" value="0" class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
-            <div><label class="block font-medium mb-1">Total Berat Barang (KG)</label><input id="fWeight" type="number" step="0.1" oninput="calcHpp()" value="0" class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
-          </div>
-          <div class="bg-black text-white p-5 rounded-xl flex justify-between items-center">
-            <span class="text-sm">HPP Tambahan per KG</span>
-            <span id="hppResult" class="text-xl font-bold">Rp 0 / kg</span>
-          </div>
+          <form onsubmit="submitHpp(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs mb-4">
+            <div><label class="block font-medium mb-1">Batch *</label><select id="fBatch" class="w-full px-3 py-2 border border-zinc-300 rounded-lg">${db.batches.map(b => `<option value="${b.id}">${b.name}</option>`).join('')}</select></div>
+            <div><label class="block font-medium mb-1">Total Biaya Perjalanan (IDR) *</label><input id="fCost" type="number" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
+            <div><label class="block font-medium mb-1">Total Berat Barang (KG) *</label><input id="fWeight" type="number" step="0.01" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
+            <div class="sm:col-span-3 flex justify-end"><button type="submit" class="px-5 py-2.5 bg-black text-white font-medium rounded-lg">+ Simpan Riwayat HPP/KG ke MySQL</button></div>
+          </form>
+          <table class="w-full text-left text-xs">
+            <thead class="border-b border-zinc-200 text-zinc-500"><tr><th class="py-2">Batch</th><th>Total Biaya</th><th>Berat (KG)</th><th>HPP / KG</th></tr></thead>
+            <tbody class="divide-y divide-zinc-100">
+              ${db.hppHistory.length ? db.hppHistory.map(h => `<tr><td class="py-2">${h.batch_id}</td><td>${formatIDR(h.total_travel_cost)}</td><td>${h.total_weight_kg} kg</td><td class="font-bold">${formatIDR(h.hpp_per_kg)}/kg</td></tr>`).join('') : '<tr><td colspan="4" class="py-4 text-center text-zinc-400">Belum ada riwayat.</td></tr>'}
+            </tbody>
+          </table>
         </div>`;
     }
 
-    function calcHpp() {
-      const c = Number(document.getElementById('fCost').value) || 0;
-      const w = Number(document.getElementById('fWeight').value) || 0;
-      document.getElementById('hppResult').textContent = `${formatIDR(w > 0 ? c / w : 0)} / kg`;
+    async function submitHpp(e) {
+      e.preventDefault();
+      try {
+        await apiRequest('save_hpp', {
+          batchId: document.getElementById('fBatch').value,
+          totalCost: Number(document.getElementById('fCost').value),
+          totalWeightKg: Number(document.getElementById('fWeight').value),
+        });
+        showToast('Kalkulasi HPP/KG berhasil disimpan ke MySQL!');
+        await loadAllData();
+      } catch (err) { showToast(err.message, 'error'); }
     }
 
-    // 12. STAFF & PERMISSIONS
+    // --- 12. STAFF & PERMISSIONS ---
     function viewStaff() {
-      return `
-        <div class="bg-white border border-zinc-200 rounded-xl p-5">
-          <h3 class="text-sm font-semibold mb-2">Staff & Permissions</h3>
-          <p class="text-xs text-zinc-600 mb-4">Hanya 2 akun: <b>OWNER</b> (Full access 13 modul) & <b>EMPLOYEE</b> (Hanya Packing Management).</p>
-          <div class="flex flex-wrap gap-3">
-            <button onclick="switchRole('OWNER')" class="px-4 py-2 bg-black text-white text-xs font-medium rounded-lg">Simulasi OWNER</button>
-            <button onclick="switchRole('EMPLOYEE')" class="px-4 py-2 border border-zinc-300 text-xs font-medium rounded-lg hover:bg-zinc-100">Simulasi EMPLOYEE</button>
-          </div>
-        </div>`;
+      return `<div class="bg-white border border-zinc-200 rounded-xl p-5"><h3 class="text-sm font-semibold mb-2">Staff & Permissions</h3><p class="text-xs text-zinc-600 mb-4">Hanya 2 akun: <b>OWNER</b> (Full access 13 modul) & <b>EMPLOYEE</b> (Hanya Packing Management).</p><div class="flex gap-3"><button onclick="switchRole('OWNER')" class="px-4 py-2 bg-black text-white text-xs rounded-lg">Simulasi OWNER</button><button onclick="switchRole('EMPLOYEE')" class="px-4 py-2 border border-zinc-300 text-xs rounded-lg">Simulasi EMPLOYEE</button></div></div>`;
     }
 
-    // 13. SETTINGS & BACKUP
+    // --- 13. SETTINGS & BACKUP ---
     function viewSettings() {
-      return `
-        <div class="bg-white border border-zinc-200 rounded-xl p-5 space-y-4">
-          <h3 class="text-sm font-semibold">Settings & Backup</h3>
-          <p class="text-xs text-zinc-500">Download seluruh data dalam format JSON atau reset prototype.</p>
-          <div class="flex flex-wrap gap-3">
-            <button onclick="exportJson()" class="px-4 py-2 bg-black text-white text-xs font-medium rounded-lg">Download Backup JSON</button>
-            <button onclick="localStorage.removeItem('${STORAGE_KEY}'); location.reload();" class="px-4 py-2 border border-zinc-300 text-xs font-medium rounded-lg hover:bg-zinc-100">Reset Prototype</button>
-          </div>
-        </div>`;
+      return `<div class="bg-white border border-zinc-200 rounded-xl p-5"><h3 class="text-sm font-semibold mb-2">Settings & Backup</h3><p class="text-xs text-zinc-500">Sistem ini terhubung langsung ke database MySQL <b>u876476966_snackimportsub</b> tanpa localStorage.</p></div>`;
     }
 
-    function exportJson() {
-      const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `snackimportsubb-backup-${new Date().toISOString().split('T')[0]}.json`;
-      a.click();
-      showToast('Backup JSON berhasil diunduh.');
-    }
-
-    // Init
+    // Init: langsung load dari MySQL
     renderSidebar();
-    renderModule();
+    loadAllData();
   </script>
 </body>
 </html>
