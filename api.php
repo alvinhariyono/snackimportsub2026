@@ -1,5 +1,4 @@
 <?php
-
 declare(strict_types=1);
 require_once __DIR__ . '/auth.php';
 
@@ -8,15 +7,13 @@ header('Content-Type: application/json; charset=utf-8');
 $action = $_GET['action'] ?? '';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
-function input_json(): array
-{
+function input_json(): array {
     $raw = file_get_contents('php://input');
     $data = json_decode($raw ?: '{}', true);
     return is_array($data) ? $data : [];
 }
 
-function sync_purchasing_and_order_totals(PDO $pdo, int $batchId, ?int $orderId = null): void
-{
+function sync_purchasing_and_order_totals(PDO $pdo, int $batchId, ?int $orderId = null): void {
     $stmt = $pdo->prepare("
         SELECT product_id,
                COALESCE(SUM(CASE WHEN item_status != 'out_of_stock' THEN qty_ordered ELSE 0 END), 0) AS qty_needed
@@ -76,6 +73,8 @@ function sync_purchasing_and_order_totals(PDO $pdo, int $batchId, ?int $orderId 
         $pdo->prepare('UPDATE orders SET payment_status = ? WHERE id = ?')->execute([$payStatus, $orderId]);
     }
 }
+
+$pdo = null;
 
 try {
     $pdo = db();
@@ -480,7 +479,7 @@ try {
     http_response_code(400);
     echo json_encode(['ok' => false, 'error' => 'Action tidak dikenal']);
 } catch (Throwable $e) {
-    if ($pdo->inTransaction()) $pdo->rollBack();
+    if ($pdo instanceof PDO && $pdo->inTransaction()) $pdo->rollBack();
     http_response_code(500);
     echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
 }
