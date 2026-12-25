@@ -1,367 +1,515 @@
 <?php
-// =========================================================================
-// BACKEND REST API — SNACKIMPORTSUBB ADMIN WEBSITE 2027
-// Direct MySQL (PDO) — Hostinger Database: u876476966_snackimportsub
-// =========================================================================
+declare(strict_types=1);
+require_once __DIR__ . '/auth.php';
 
 header('Content-Type: application/json; charset=utf-8');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, X-Actor-Role');
-
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    exit;
-}
-
-// --- KONFIGURASI DATABASE HOSTING ---
-$db_host = 'localhost';
-$db_port = '3306';
-$db_name = 'u876476966_snackimportsub';
-$db_user = 'u876476966_snackimportsub';
-$db_pass = '#Ines1234567890';
-
-try {
-    $dsn = "mysql:host=$db_host;port=$db_port;dbname=$db_name;charset=utf8mb4";
-    $pdo = new PDO($dsn, $db_user, $db_pass, [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        PDO::ATTR_EMULATE_PREPARES => false,
-    ]);
-} catch (PDOException $e) {
-    http_response_code(500);
-    echo json_encode([
-        'success' => false,
-        'message' => 'Koneksi database MySQL gagal: ' . $e->getMessage()
-    ]);
-    exit;
-}
-
-// --- HELPER ---
-function genId($prefix) {
-    return $prefix . '-' . strtoupper(substr(md5(uniqid((string)mt_rand(), true)), 0, 12));
-}
-
-function logAudit($pdo, $role, $actionText) {
-    try {
-        $stmt = $pdo->prepare("INSERT INTO audit_logs (id, actor_role, action) VALUES (?, ?, ?)");
-        $stmt->execute([genId('LOG'), $role, $actionText]);
-    } catch (Exception $e) {
-        // Abaikan jika gagal log agar transaksi utama tetap jalan
-    }
-}
-
-function saveBase64ProductImage($base64String, $productId) {
-    if (empty($base64String)) return null;
-    if (!preg_match('/^data:image\/(\w+);base64,/', $base64String, $type)) {
-        return null;
-    }
-    $data = substr($base64String, strpos($base64String, ',') + 1);
-    $ext = strtolower($type[1]);
-    if ($ext === 'jpeg') $ext = 'jpg';
-    if (!in_array($ext, ['jpg', 'png', 'webp', 'gif'])) {
-        $ext = 'jpg';
-    }
-    $decoded = base64_decode($data);
-    if ($decoded === false) return null;
-
-    $dir = __DIR__ . '/uploads/products';
-    if (!is_dir($dir)) {
-        mkdir($dir, 0755, true);
-    }
-    $fileName = $productId . '-' . time() . '.' . $ext;
-    $filePath = $dir . '/' . $fileName;
-    if (file_put_contents($filePath, $decoded) !== false) {
-        return 'uploads/products/' . $fileName;
-    }
-    return null;
-}
 
 $action = $_GET['action'] ?? '';
-$rawInput = file_get_contents('php://input');
-$input = json_decode($rawInput, true) ?? [];
-$actorRole = $_SERVER['HTTP_X_ACTOR_ROLE'] ?? ($input['actor_role'] ?? 'OWNER');
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
-// --- ROUTING ENDPOINT ---
-try {
-    switch ($action) {
-        // 1. AMBIL SEMUA DATA (GET ALL)
-        case 'get_all':
-            $batches = $pdo->query("SELECT * FROM batches ORDER BY created_at DESC")->fetchAll();
-            $customers = $pdo->query("SELECT * FROM customers WHERE is_active = 1 ORDER BY created_at DESC")->fetchAll();
-            $products = $pdo->query("
-                SELECT p.*,
-                  (SELECT pi.image_url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.created_at DESC LIMIT 1) AS image_url
-                FROM products p
-                WHERE p.is_active = 1
-                ORDER BY p.created_at DESC
-            ")->fetchAll();
-            $orders = $pdo->query("
-                SELECT o.*, c.name AS customer_name
-                FROM orders o
-                LEFT JOIN customers c ON o.customer_id = c.id
-                ORDER BY o.created_at DESC
-            ")->fetchAll();
-            $purchases = $pdo->query("SELECT * FROM purchases ORDER BY created_at DESC")->fetchAll();
-            $trips = $pdo->query("SELECT * FROM trips ORDER BY created_at DESC")->fetchAll();
-            $packings = $pdo->query("SELECT * FROM packings ORDER BY updated_at DESC")->fetchAll();
-            $shippings = $pdo->query("SELECT * FROM shippings ORDER BY created_at DESC")->fetchAll();
-            $invoices = $pdo->query("SELECT * FROM invoices ORDER BY created_at DESC")->fetchAll();
-            $hppHistory = $pdo->query("SELECT * FROM hpp_per_kg_history ORDER BY created_at DESC")->fetchAll();
-            $auditLogs = $pdo->query("SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 50")->fetchAll();
+function input_json(): array {
+    $raw = file_get_contents('php://input');
+    $data = json_decode($raw ?: '{}', true);
+    return is_array($data) ? $data : [];
+}
 
-            echo json_encode([
-                'success' => true,
-                'data' => [
-                    'batches' => $batches,
-                    'customers' => $customers,
-                    'products' => $products,
-                    'orders' => $orders,
-                    'purchases' => $purchases,
-                    'trips' => $trips,
-                    'packings' => $packings,
-                    'shippings' => $shippings,
-                    'invoices' => $invoices,
-                    'hppHistory' => $hppHistory,
-                    'auditLogs' => $auditLogs,
-                ]
-            ]);
-            break;
-
-        // 2. ORDER MANAGEMENT
-        case 'save_order':
-            if ($actorRole !== 'OWNER') throw new Exception('Akses ditolak.');
-            $id = genId('ORD');
-            $orderNum = 'ORD-' . date('Ymd') . '-' . rand(100, 999);
-            $productId = !empty($input['productId']) ? $input['productId'] : null;
-            $stmt = $pdo->prepare("
-                INSERT INTO orders (id, order_number, customer_id, batch_id, product_id, order_date, product_name, variant, qty, unit_price_idr, note, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Order Aktif')
-            ");
-            $stmt->execute([
-                $id,
-                $orderNum,
-                $input['customerId'],
-                $input['batchId'],
-                $productId,
-                $input['orderDate'] ?? date('Y-m-d'),
-                trim($input['productName']),
-                trim($input['variant'] ?? ''),
-                intval($input['qty'] ?? 1),
-                floatval($input['unitPriceIdr'] ?? 0),
-                trim($input['note'] ?? '')
-            ]);
-            logAudit($pdo, $actorRole, "Membuat order baru $orderNum (" . trim($input['productName']) . ")");
-            echo json_encode(['success' => true, 'id' => $id]);
-            break;
-
-        case 'toggle_order_status':
-            if ($actorRole !== 'OWNER') throw new Exception('Akses ditolak.');
-            $newStatus = ($input['status'] === 'Sudah Dikirim') ? 'Sudah Dikirim' : 'Order Aktif';
-            $stmt = $pdo->prepare("UPDATE orders SET status = ? WHERE id = ?");
-            $stmt->execute([$newStatus, $input['id']]);
-            logAudit($pdo, $actorRole, "Mengubah status order {$input['id']} menjadi $newStatus");
-            echo json_encode(['success' => true]);
-            break;
-
-        // 3. CUSTOMER DATABASE
-        case 'save_customer':
-            if ($actorRole !== 'OWNER') throw new Exception('Akses ditolak.');
-            $id = genId('CUST');
-            $cat = ($input['category'] ?? 'Reguler') === 'Priority' ? 'Priority' : 'Reguler';
-            $stmt = $pdo->prepare("
-                INSERT INTO customers (id, name, whatsapp, city, category, note, is_active)
-                VALUES (?, ?, ?, ?, ?, ?, 1)
-            ");
-            $stmt->execute([
-                $id,
-                trim($input['name']),
-                trim($input['whatsapp']),
-                trim($input['city'] ?? ''),
-                $cat,
-                trim($input['note'] ?? '')
-            ]);
-            if (!empty($input['address'])) {
-                $stmtAddr = $pdo->prepare("
-                    INSERT INTO customer_addresses (id, customer_id, recipient_name, recipient_phone, full_address, is_default)
-                    VALUES (?, ?, ?, ?, ?, 1)
-                ");
-                $stmtAddr->execute([
-                    genId('ADDR'),
-                    $id,
-                    trim($input['name']),
-                    trim($input['whatsapp']),
-                    trim($input['address'])
-                ]);
-            }
-            logAudit($pdo, $actorRole, "Menambahkan customer: " . trim($input['name']));
-            echo json_encode(['success' => true, 'id' => $id]);
-            break;
-
-        case 'update_customer':
-            if ($actorRole !== 'OWNER') throw new Exception('Akses ditolak.');
-            $cat = ($input['category'] ?? 'Reguler') === 'Priority' ? 'Priority' : 'Reguler';
-            $stmt = $pdo->prepare("
-                UPDATE customers SET name = ?, whatsapp = ?, city = ?, category = ?, note = ? WHERE id = ?
-            ");
-            $stmt->execute([
-                trim($input['name']),
-                trim($input['whatsapp']),
-                trim($input['city'] ?? ''),
-                $cat,
-                trim($input['note'] ?? ''),
-                $input['id']
-            ]);
-            logAudit($pdo, $actorRole, "Memperbarui data customer: " . trim($input['name']));
-            echo json_encode(['success' => true]);
-            break;
-
-        case 'delete_customer':
-            if ($actorRole !== 'OWNER') throw new Exception('Akses ditolak.');
-            $stmt = $pdo->prepare("UPDATE customers SET is_active = 0 WHERE id = ?");
-            $stmt->execute([$input['id']]);
-            logAudit($pdo, $actorRole, "Soft delete customer ID: {$input['id']}");
-            echo json_encode(['success' => true]);
-            break;
-
-        // 4. PRODUCT MASTER (TAMBAH, EDIT, UPLOAD FOTO, SOFT DELETE)
-        case 'save_product':
-            if ($actorRole !== 'OWNER') throw new Exception('Akses ditolak.');
-            $id = genId('PRD');
-            $sku = 'SKU-' . rand(10000, 99999);
-            $stmt = $pdo->prepare("
-                INSERT INTO products (id, sku, name, category, variant, cost_original, currency, manual_rate, sell_price_idr, weight_gram, is_active)
-                VALUES (?, ?, ?, 'Umum', ?, ?, ?, ?, ?, ?, 1)
-            ");
-            $stmt->execute([
-                $id,
-                $sku,
-                trim($input['name']),
-                trim($input['variant'] ?? 'Standard'),
-                floatval($input['costOriginal'] ?? 0),
-                trim($input['currency'] ?? 'JPY'),
-                floatval($input['manualRate'] ?? 1),
-                floatval($input['sellPriceIdr'] ?? 0),
-                intval($input['weightGram'] ?? 0)
-            ]);
-
-            if (!empty($input['imageBase64'])) {
-                $imgPath = saveBase64ProductImage($input['imageBase64'], $id);
-                if ($imgPath) {
-                    $stmtImg = $pdo->prepare("INSERT INTO product_images (id, product_id, image_url, image_type) VALUES (?, ?, ?, 'PRODUCT')");
-                    $stmtImg->execute([genId('IMG'), $id, $imgPath]);
-                }
-            }
-            logAudit($pdo, $actorRole, "Menambahkan produk: " . trim($input['name']) . " ($sku)");
-            echo json_encode(['success' => true, 'id' => $id]);
-            break;
-
-        case 'update_product':
-            if ($actorRole !== 'OWNER') throw new Exception('Akses ditolak.');
-            $id = $input['id'];
-            $stmt = $pdo->prepare("
-                UPDATE products
-                SET name = ?, variant = ?, cost_original = ?, currency = ?, manual_rate = ?, sell_price_idr = ?, weight_gram = ?
-                WHERE id = ?
-            ");
-            $stmt->execute([
-                trim($input['name']),
-                trim($input['variant'] ?? 'Standard'),
-                floatval($input['costOriginal'] ?? 0),
-                trim($input['currency'] ?? 'JPY'),
-                floatval($input['manualRate'] ?? 1),
-                floatval($input['sellPriceIdr'] ?? 0),
-                intval($input['weightGram'] ?? 0),
-                $id
-            ]);
-
-            if (!empty($input['imageBase64'])) {
-                $imgPath = saveBase64ProductImage($input['imageBase64'], $id);
-                if ($imgPath) {
-                    $stmtImg = $pdo->prepare("INSERT INTO product_images (id, product_id, image_url, image_type) VALUES (?, ?, ?, 'PRODUCT')");
-                    $stmtImg->execute([genId('IMG'), $id, $imgPath]);
-                }
-            }
-            logAudit($pdo, $actorRole, "Memperbarui produk: " . trim($input['name']) . " ($id)");
-            echo json_encode(['success' => true]);
-            break;
-
-        case 'delete_product':
-            if ($actorRole !== 'OWNER') throw new Exception('Akses ditolak.');
-            $stmt = $pdo->prepare("UPDATE products SET is_active = 0 WHERE id = ?");
-            $stmt->execute([$input['id']]);
-            logAudit($pdo, $actorRole, "Soft delete produk ID: {$input['id']}");
-            echo json_encode(['success' => true]);
-            break;
-
-        // 6. PURCHASING & SUPPLIER
-        case 'save_purchase':
-            if ($actorRole !== 'OWNER') throw new Exception('Akses ditolak.');
-            $id = genId('PUR');
-            $stmt = $pdo->prepare("
-                INSERT INTO purchases (id, batch_id, supplier_name, transaction_date, product_name, variant, qty, currency, amount_original, actual_rate, payment_method, funding_source)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ");
-            $stmt->execute([
-                $id,
-                $input['batchId'],
-                trim($input['supplier']),
-                $input['date'] ?? date('Y-m-d'),
-                trim($input['productName']),
-                trim($input['variant'] ?? ''),
-                intval($input['qty'] ?? 1),
-                trim($input['currency'] ?? 'JPY'),
-                floatval($input['amount'] ?? 0),
-                floatval($input['actualRate'] ?? 1),
-                trim($input['paymentMethod'] ?? 'Cash'),
-                !empty($input['fundingSource']) ? trim($input['fundingSource']) : null
-            ]);
-            logAudit($pdo, $actorRole, "Mencatat pembelian: " . trim($input['productName']));
-            echo json_encode(['success' => true, 'id' => $id]);
-            break;
-
-        // 8. PACKING MANAGEMENT (OWNER & EMPLOYEE)
-        case 'save_packing':
-            $id = genId('PCK');
-            $stmt = $pdo->prepare("
-                INSERT INTO packings (id, order_id, qty_ordered, qty_available, qty_packed)
-                VALUES (?, ?, ?, ?, ?)
-            ");
-            $stmt->execute([
-                $id,
-                $input['orderId'],
-                intval($input['ordered'] ?? 0),
-                intval($input['available'] ?? 0),
-                intval($input['packed'] ?? 0)
-            ]);
-            logAudit($pdo, $actorRole, "Update packing untuk order {$input['orderId']}");
-            echo json_encode(['success' => true, 'id' => $id]);
-            break;
-
-        // 11. FINANCE & ACCOUNTING (HPP PER KG)
-        case 'save_hpp':
-            if ($actorRole !== 'OWNER') throw new Exception('Akses ditolak.');
-            $id = genId('HPP');
-            $stmt = $pdo->prepare("
-                INSERT INTO hpp_per_kg_history (id, batch_id, cost_other, total_weight_kg)
-                VALUES (?, ?, ?, ?)
-            ");
-            $stmt->execute([
-                $id,
-                $input['batchId'],
-                floatval($input['totalCost'] ?? 0),
-                floatval($input['totalWeightKg'] ?? 1)
-            ]);
-            logAudit($pdo, $actorRole, "Menyimpan kalkulasi HPP/KG untuk batch {$input['batchId']}");
-            echo json_encode(['success' => true, 'id' => $id]);
-            break;
-
-        default:
-            http_response_code(400);
-            echo json_encode(['success' => false, 'message' => 'Action API tidak dikenali.']);
-            break;
+function sync_purchasing_and_order_totals(PDO $pdo, int $batchId, ?int $orderId = null): void {
+    // 1. Hitung ulang kebutuhan purchasing per produk di batch
+    $stmt = $pdo->prepare("
+        SELECT product_id,
+               COALESCE(SUM(CASE WHEN item_status != 'out_of_stock' THEN qty_ordered ELSE 0 END), 0) AS qty_needed
+        FROM order_items
+        WHERE batch_id = ? AND deleted_at IS NULL
+        GROUP BY product_id
+    ");
+    $stmt->execute([$batchId]);
+    $neededMap = [];
+    foreach ($stmt->fetchAll() as $row) {
+        $neededMap[(int)$row['product_id']] = (int)$row['qty_needed'];
     }
-} catch (Exception $e) {
+
+    // Update qty_needed pada purchasing_items yang sudah ada
+    $existing = $pdo->prepare('SELECT id, product_id, qty_bought, qty_unavailable FROM purchasing_items WHERE batch_id = ?');
+    $existing->execute([$batchId]);
+    foreach ($existing->fetchAll() as $pi) {
+        $pid = (int)$pi['product_id'];
+        $need = $neededMap[$pid] ?? 0;
+        $bought = (int)$pi['qty_bought'];
+        $unavail = (int)$pi['qty_unavailable'];
+        $status = ($bought + $unavail >= $need && $need > 0) ? 'completed' : (($bought > 0 || $unavail > 0) ? 'partial' : 'pending');
+        $upd = $pdo->prepare('UPDATE purchasing_items SET qty_needed = ?, status = ? WHERE id = ?');
+        $upd->execute([$need, $status, (int)$pi['id']]);
+        unset($neededMap[$pid]);
+    }
+
+    // Insert produk baru ke purchasing_items
+    foreach ($neededMap as $pid => $need) {
+        $bp = $pdo->prepare('SELECT buy_price_idr FROM batch_products WHERE batch_id = ? AND product_id = ? AND deleted_at IS NULL');
+        $bp->execute([$batchId, $pid]);
+        $buyRef = (float)($bp->fetchColumn() ?: 0);
+
+        $ins = $pdo->prepare("
+            INSERT INTO purchasing_items (batch_id, product_id, qty_needed, currency, fx_rate, unit_price_fx, unit_price_idr, total_buy_idr, status)
+            VALUES (?, ?, ?, 'IDR', 1.0000, ?, ?, 0.00, 'pending')
+        ");
+        $ins->execute([$batchId, $pid, $need, $buyRef, $buyRef]);
+    }
+
+    // 2. Recalc payment_status pada order terkait
+    if ($orderId !== null) {
+        $ord = $pdo->prepare('SELECT paid_amount_idr FROM orders WHERE id = ?');
+        $ord->execute([$orderId]);
+        $paid = (float)($ord->fetchColumn() ?: 0);
+
+        $bill = $pdo->prepare("
+            SELECT COALESCE(SUM(qty_ordered * sell_price_snapshot_idr), 0)
+            FROM order_items
+            WHERE order_id = ? AND deleted_at IS NULL AND item_status != 'out_of_stock'
+        ");
+        $bill->execute([$orderId]);
+        $billable = (float)($bill->fetchColumn() ?: 0);
+
+        $payStatus = 'unpaid';
+        if ($paid <= 0) $payStatus = 'unpaid';
+        elseif ($paid < $billable) $payStatus = 'partial';
+        elseif (abs($paid - $billable) < 0.01) $payStatus = 'paid';
+        else $payStatus = 'overpaid';
+
+        $pdo->prepare('UPDATE orders SET payment_status = ? WHERE id = ?')->execute([$payStatus, $orderId]);
+    }
+}
+
+try {
+    $pdo = db();
+
+    if ($action === 'login' && $method === 'POST') {
+        $d = input_json();
+        $stmt = $pdo->prepare('SELECT * FROM users WHERE username = ? AND is_active = 1 AND deleted_at IS NULL LIMIT 1');
+        $stmt->execute([trim((string)($d['username'] ?? ''))]);
+        $user = $stmt->fetch();
+        if (!$user || !password_verify((string)($d['password'] ?? ''), $user['password_hash'])) {
+            http_response_code(401);
+            echo json_encode(['ok' => false, 'error' => 'Username atau password salah']);
+            exit;
+        }
+        unset($user['password_hash']);
+        $_SESSION['user'] = $user;
+        echo json_encode(['ok' => true, 'user' => $user]);
+        exit;
+    }
+
+    if ($action === 'logout') {
+        session_destroy();
+        echo json_encode(['ok' => true]);
+        exit;
+    }
+
+    $user = require_login();
+
+    if ($action === 'bootstrap') {
+        $batches = $pdo->query('SELECT * FROM batches WHERE deleted_at IS NULL ORDER BY id DESC')->fetchAll();
+        $customers = $pdo->query('SELECT * FROM customers WHERE deleted_at IS NULL ORDER BY (tier="priority") DESC, name ASC')->fetchAll();
+        $products = $pdo->query('SELECT * FROM products WHERE deleted_at IS NULL ORDER BY name ASC')->fetchAll();
+        echo json_encode(['ok' => true, 'user' => $user, 'batches' => $batches, 'customers' => $customers, 'products' => $products]);
+        exit;
+    }
+
+    if ($action === 'save_batch' && $method === 'POST') {
+        $d = input_json();
+        $id = (int)($d['id'] ?? 0);
+        if ($id > 0) {
+            require_super_admin();
+            $stmt = $pdo->prepare('UPDATE batches SET code=?, origin_city=?, start_date=?, end_date=?, status=? WHERE id=?');
+            $stmt->execute([$d['code'], $d['origin_city'], $d['start_date'], $d['end_date'], $d['status'] ?? 'open', $id]);
+            write_audit((int)$user['id'], 'update', 'batches', $id, $d);
+        } else {
+            $stmt = $pdo->prepare('INSERT INTO batches (code, origin_city, start_date, end_date, status) VALUES (?,?,?,?,?)');
+            $stmt->execute([$d['code'], $d['origin_city'], $d['start_date'], $d['end_date'], $d['status'] ?? 'open']);
+            $id = (int)$pdo->lastInsertId();
+            write_audit((int)$user['id'], 'create', 'batches', $id, $d);
+        }
+        echo json_encode(['ok' => true, 'id' => $id]);
+        exit;
+    }
+
+    if ($action === 'save_customer' && $method === 'POST') {
+        $d = input_json();
+        $id = (int)($d['id'] ?? 0);
+        if ($id > 0) {
+            require_super_admin();
+            $stmt = $pdo->prepare('UPDATE customers SET name=?, city=?, address=?, tier=?, notes=? WHERE id=?');
+            $stmt->execute([$d['name'], $d['city'], $d['address'], $d['tier'] ?? 'regular', $d['notes'] ?? '', $id]);
+            write_audit((int)$user['id'], 'update', 'customers', $id, $d);
+        } else {
+            $stmt = $pdo->prepare('INSERT INTO customers (name, city, address, tier, notes) VALUES (?,?,?,?,?)');
+            $stmt->execute([$d['name'], $d['city'], $d['address'], $d['tier'] ?? 'regular', $d['notes'] ?? '']);
+            $id = (int)$pdo->lastInsertId();
+            write_audit((int)$user['id'], 'create', 'customers', $id, $d);
+        }
+        echo json_encode(['ok' => true, 'id' => $id]);
+        exit;
+    }
+
+    if ($action === 'save_batch_product' && $method === 'POST') {
+        $d = input_json();
+        $batchId = (int)$d['batch_id'];
+        $productId = (int)$d['product_id'];
+        $buy = (float)$d['buy_price_idr'];
+        $sell = (float)$d['sell_price_idr'];
+        $weight = (float)($d['weight_kg_ref'] ?? 0);
+
+        $chk = $pdo->prepare('SELECT id FROM batch_products WHERE batch_id=? AND product_id=?');
+        $chk->execute([$batchId, $productId]);
+        $exists = $chk->fetchColumn();
+        if ($exists) {
+            require_super_admin();
+            $stmt = $pdo->prepare('UPDATE batch_products SET buy_price_idr=?, sell_price_idr=?, weight_kg_ref=?, deleted_at=NULL WHERE id=?');
+            $stmt->execute([$buy, $sell, $weight, (int)$exists]);
+            write_audit((int)$user['id'], 'update', 'batch_products', (int)$exists, $d);
+        } else {
+            $stmt = $pdo->prepare('INSERT INTO batch_products (batch_id, product_id, buy_price_idr, sell_price_idr, weight_kg_ref) VALUES (?,?,?,?,?)');
+            $stmt->execute([$batchId, $productId, $buy, $sell, $weight]);
+            write_audit((int)$user['id'], 'create', 'batch_products', (int)$pdo->lastInsertId(), $d);
+        }
+        echo json_encode(['ok' => true]);
+        exit;
+    }
+
+    if ($action === 'batch_products') {
+        $batchId = (int)($_GET['batch_id'] ?? 0);
+        $stmt = $pdo->prepare("
+            SELECT bp.*, p.sku, p.name, p.category
+            FROM batch_products bp
+            JOIN products p ON p.id = bp.product_id
+            WHERE bp.batch_id = ? AND bp.deleted_at IS NULL AND p.deleted_at IS NULL
+        ");
+        $stmt->execute([$batchId]);
+        echo json_encode(['ok' => true, 'items' => $stmt->fetchAll()]);
+        exit;
+    }
+
+    if ($action === 'save_expense' && $method === 'POST') {
+        $d = input_json();
+        $id = (int)($d['id'] ?? 0);
+        if ($id > 0) {
+            require_super_admin();
+            $stmt = $pdo->prepare('UPDATE batch_expenses SET expense_type=?, amount_idr=?, weight_kg=?, notes=? WHERE id=?');
+            $stmt->execute([$d['expense_type'], (float)$d['amount_idr'], $d['weight_kg'] !== '' ? (float)$d['weight_kg'] : null, $d['notes'] ?? '', $id]);
+            write_audit((int)$user['id'], 'update', 'batch_expenses', $id, $d);
+        } else {
+            $stmt = $pdo->prepare('INSERT INTO batch_expenses (batch_id, expense_type, amount_idr, weight_kg, notes) VALUES (?,?,?,?,?)');
+            $stmt->execute([(int)$d['batch_id'], $d['expense_type'], (float)$d['amount_idr'], $d['weight_kg'] !== '' ? (float)$d['weight_kg'] : null, $d['notes'] ?? '']);
+            write_audit((int)$user['id'], 'create', 'batch_expenses', (int)$pdo->lastInsertId(), $d);
+        }
+        echo json_encode(['ok' => true]);
+        exit;
+    }
+
+    if ($action === 'orders') {
+        $batchId = (int)($_GET['batch_id'] ?? 0);
+        $stmt = $pdo->prepare("
+            SELECT o.*, c.name AS customer_name, c.city, c.tier,
+                   os.courier_brand, os.tracking_no, os.packing_photo_path, os.shipping_status,
+                   COALESCE((SELECT SUM(oi.qty_ordered * oi.sell_price_snapshot_idr) FROM order_items oi WHERE oi.order_id = o.id AND oi.deleted_at IS NULL AND oi.item_status != 'out_of_stock'), 0) AS billable_total_idr
+            FROM orders o
+            JOIN customers c ON c.id = o.customer_id
+            LEFT JOIN order_shipments os ON os.order_id = o.id AND os.deleted_at IS NULL
+            WHERE o.batch_id = ? AND o.deleted_at IS NULL
+            ORDER BY (c.tier='priority') DESC, o.id DESC
+        ");
+        $stmt->execute([$batchId]);
+        $orders = $stmt->fetchAll();
+        foreach ($orders as &$ord) {
+            $it = $pdo->prepare("
+                SELECT oi.*, p.sku, p.name
+                FROM order_items oi
+                JOIN products p ON p.id = oi.product_id
+                WHERE oi.order_id = ? AND oi.deleted_at IS NULL
+            ");
+            $it->execute([(int)$ord['id']]);
+            $ord['items'] = $it->fetchAll();
+        }
+        echo json_encode(['ok' => true, 'orders' => $orders]);
+        exit;
+    }
+
+    if ($action === 'upsert_order_item' && $method === 'POST') {
+        $d = input_json();
+        $batchId = (int)$d['batch_id'];
+        $customerId = (int)$d['customer_id'];
+        $productId = (int)$d['product_id'];
+        $qtyOrdered = max(0, (int)$d['qty_ordered']);
+        $itemStatus = $d['item_status'] ?? 'pending';
+
+        $pdo->beginTransaction();
+        $ordStmt = $pdo->prepare('SELECT id, invoice_no FROM orders WHERE batch_id=? AND customer_id=? AND deleted_at IS NULL LIMIT 1');
+        $ordStmt->execute([$batchId, $customerId]);
+        $ord = $ordStmt->fetch();
+
+        if (!$ord) {
+            $inv = 'INV-B' . $batchId . '-C' . $customerId . '-' . substr(uniqid(), -4);
+            $ins = $pdo->prepare('INSERT INTO orders (invoice_no, batch_id, customer_id, status) VALUES (?,?,?,?)');
+            $ins->execute([$inv, $batchId, $customerId, 'active']);
+            $orderId = (int)$pdo->lastInsertId();
+        } else {
+            $orderId = (int)$ord['id'];
+        }
+
+        // Ambil harga jual di batch
+        $bp = $pdo->prepare('SELECT sell_price_idr FROM batch_products WHERE batch_id=? AND product_id=?');
+        $bp->execute([$batchId, $productId]);
+        $sellPrice = (float)($bp->fetchColumn() ?: 0);
+
+        $oiStmt = $pdo->prepare('SELECT id FROM order_items WHERE order_id=? AND product_id=? AND deleted_at IS NULL LIMIT 1');
+        $oiStmt->execute([$orderId, $productId]);
+        $oiId = $oiStmt->fetchColumn();
+
+        if ($qtyOrdered === 0) {
+            if ($oiId) {
+                require_super_admin();
+                $pdo->prepare('UPDATE order_items SET deleted_at = NOW() WHERE id=?')->execute([(int)$oiId]);
+            }
+        } elseif ($oiId) {
+            $pdo->prepare('UPDATE order_items SET qty_ordered=?, item_status=?, sell_price_snapshot_idr=? WHERE id=?')
+                ->execute([$qtyOrdered, $itemStatus, $sellPrice, (int)$oiId]);
+        } else {
+            $pdo->prepare('INSERT INTO order_items (order_id, batch_id, product_id, qty_ordered, item_status, sell_price_snapshot_idr) VALUES (?,?,?,?,?,?)')
+                ->execute([$orderId, $batchId, $productId, $qtyOrdered, $itemStatus, $sellPrice]);
+        }
+
+        sync_purchasing_and_order_totals($pdo, $batchId, $orderId);
+        $pdo->commit();
+        echo json_encode(['ok' => true, 'order_id' => $orderId]);
+        exit;
+    }
+
+    if ($action === 'update_order_payment_status' && $method === 'POST') {
+        $d = input_json();
+        $orderId = (int)$d['order_id'];
+        $paidAmount = max(0, (float)$d['paid_amount_idr']);
+        $newStatus = $d['status'] ?? 'active';
+
+        $ord = $pdo->prepare('SELECT batch_id, status FROM orders WHERE id=?');
+        $ord->execute([$orderId]);
+        $row = $ord->fetch();
+        if (!$row) {
+            http_response_code(404);
+            echo json_encode(['ok' => false, 'error' => 'Order tidak ditemukan']);
+            exit;
+        }
+        if ($row['status'] === 'done' && $newStatus !== 'done' && $user['role'] !== 'admin_super') {
+            http_response_code(403);
+            echo json_encode(['ok' => false, 'error' => 'Hanya admin_super yang bisa membuka kembali order done']);
+            exit;
+        }
+
+        $pdo->beginTransaction();
+        $pdo->prepare('UPDATE orders SET paid_amount_idr=?, status=? WHERE id=?')->execute([$paidAmount, $newStatus, $orderId]);
+        sync_purchasing_and_order_totals($pdo, (int)$row['batch_id'], $orderId);
+        write_audit((int)$user['id'], 'payment_status', 'orders', $orderId, ['paid' => $paidAmount, 'status' => $newStatus]);
+        $pdo->commit();
+        echo json_encode(['ok' => true]);
+        exit;
+    }
+
+    if ($action === 'purchasing') {
+        $batchId = (int)($_GET['batch_id'] ?? 0);
+        sync_purchasing_and_order_totals($pdo, $batchId, null);
+        $stmt = $pdo->prepare("
+            SELECT pi.*, p.sku, p.name,
+                   GREATEST(pi.qty_needed - pi.qty_bought - pi.qty_unavailable, 0) AS qty_remaining
+            FROM purchasing_items pi
+            JOIN products p ON p.id = pi.product_id
+            WHERE pi.batch_id = ? AND p.deleted_at IS NULL
+            ORDER BY qty_remaining DESC, p.name ASC
+        ");
+        $stmt->execute([$batchId]);
+        echo json_encode(['ok' => true, 'items' => $stmt->fetchAll()]);
+        exit;
+    }
+
+    if ($action === 'save_purchasing' && $method === 'POST') {
+        $d = input_json();
+        $id = (int)$d['id'];
+        $qtyBought = max(0, (int)$d['qty_bought']);
+        $qtyUnavail = max(0, (int)$d['qty_unavailable']);
+        $currency = strtoupper(trim((string)($d['currency'] ?? 'IDR')));
+        $fxRate = max(0.0001, (float)$d['fx_rate']);
+        $unitPriceFx = max(0, (float)$d['unit_price_fx']);
+
+        $unitIdr = round($unitPriceFx * $fxRate, 2);
+        $totalBuyIdr = round($qtyBought * $unitIdr, 2);
+
+        $row = $pdo->prepare('SELECT qty_needed, batch_id, product_id FROM purchasing_items WHERE id=?');
+        $row->execute([$id]);
+        $pi = $row->fetch();
+        if (!$pi) {
+            http_response_code(404);
+            echo json_encode(['ok' => false, 'error' => 'Item purchasing tidak ditemukan']);
+            exit;
+        }
+
+        $need = (int)$pi['qty_needed'];
+        $status = ($qtyBought + $qtyUnavail >= $need && $need > 0) ? 'completed' : (($qtyBought > 0 || $qtyUnavail > 0) ? 'partial' : 'pending');
+
+        $pdo->beginTransaction();
+        $pdo->prepare("
+            UPDATE purchasing_items
+            SET qty_bought=?, qty_unavailable=?, currency=?, fx_rate=?, unit_price_fx=?, unit_price_idr=?, total_buy_idr=?, status=?
+            WHERE id=?
+        ")->execute([$qtyBought, $qtyUnavail, $currency, $fxRate, $unitPriceFx, $unitIdr, $totalBuyIdr, $status, $id]);
+
+        if ($qtyUnavail > 0) {
+            $pdo->prepare("UPDATE order_items SET item_status='out_of_stock' WHERE batch_id=? AND product_id=? AND deleted_at IS NULL")
+                ->execute([(int)$pi['batch_id'], (int)$pi['product_id']]);
+        }
+
+        // Recalc semua order di batch ini bila ada out_of_stock
+        $ords = $pdo->prepare('SELECT id FROM orders WHERE batch_id=? AND deleted_at IS NULL');
+        $ords->execute([(int)$pi['batch_id']]);
+        foreach ($ords->fetchAll() as $o) {
+            sync_purchasing_and_order_totals($pdo, (int)$pi['batch_id'], (int)$o['id']);
+        }
+        write_audit((int)$user['id'], 'save_purchasing', 'purchasing_items', $id, $d);
+        $pdo->commit();
+        echo json_encode(['ok' => true, 'unit_price_idr' => $unitIdr, 'total_buy_idr' => $totalBuyIdr]);
+        exit;
+    }
+
+    if ($action === 'save_shipment' && $method === 'POST') {
+        $orderId = (int)($_POST['order_id'] ?? 0);
+        $courier = trim((string)($_POST['courier_brand'] ?? ''));
+        $tracking = trim((string)($_POST['tracking_no'] ?? ''));
+
+        if ($orderId <= 0 || $courier === '' || $tracking === '') {
+            http_response_code(400);
+            echo json_encode(['ok' => false, 'error' => 'Order, brand logistik, dan nomor resi wajib diisi']);
+            exit;
+        }
+
+        $chkExisting = $pdo->prepare('SELECT id FROM order_shipments WHERE order_id=? AND deleted_at IS NULL');
+        $chkExisting->execute([$orderId]);
+        $existingId = $chkExisting->fetchColumn();
+        if ($existingId && $user['role'] !== 'admin_super') {
+            http_response_code(403);
+            echo json_encode(['ok' => false, 'error' => 'Resi sudah tersimpan; edit hanya untuk admin_super']);
+            exit;
+        }
+
+        if (empty($_FILES['packing_photo']['tmp_name'])) {
+            http_response_code(400);
+            echo json_encode(['ok' => false, 'error' => 'Foto hasil packing wajib diupload']);
+            exit;
+        }
+
+        $ext = strtolower(pathinfo($_FILES['packing_photo']['name'], PATHINFO_EXTENSION));
+        if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            http_response_code(400);
+            echo json_encode(['ok' => false, 'error' => 'Format foto harus JPG/PNG/WEBP']);
+            exit;
+        }
+
+        $dir = __DIR__ . '/uploads/packing';
+        if (!is_dir($dir)) mkdir($dir, 0775, true);
+        $fileName = 'pack_' . $orderId . '_' . time() . '.' . $ext;
+        $dest = $dir . '/' . $fileName;
+        if (!move_uploaded_file($_FILES['packing_photo']['tmp_name'], $dest)) {
+            http_response_code(500);
+            echo json_encode(['ok' => false, 'error' => 'Gagal menyimpan file foto']);
+            exit;
+        }
+        $relPath = 'uploads/packing/' . $fileName;
+
+        $stmt = $pdo->prepare("
+            INSERT INTO order_shipments (order_id, courier_brand, tracking_no, packing_photo_path, shipping_status, packed_by, shipped_at)
+            VALUES (?,?,?,?, 'shipped', ?, NOW())
+            ON DUPLICATE KEY UPDATE courier_brand=VALUES(courier_brand), tracking_no=VALUES(tracking_no),
+              packing_photo_path=VALUES(packing_photo_path), shipping_status='shipped', packed_by=VALUES(packed_by), shipped_at=NOW()
+        ");
+        $stmt->execute([$orderId, $courier, $tracking, $relPath, (int)$user['id']]);
+        write_audit((int)$user['id'], 'save_shipment', 'order_shipments', $orderId, ['courier' => $courier, 'tracking' => $tracking]);
+        echo json_encode(['ok' => true, 'packing_photo_path' => $relPath]);
+        exit;
+    }
+
+    if ($action === 'soft_delete' && $method === 'POST') {
+        require_super_admin();
+        $d = input_json();
+        $table = $d['table'] ?? '';
+        $id = (int)($d['id'] ?? 0);
+        $allowed = ['customers', 'products', 'batches', 'batch_expenses', 'orders'];
+        if (!in_array($table, $allowed, true) || $id <= 0) {
+            http_response_code(400);
+            echo json_encode(['ok' => false, 'error' => 'Target soft delete tidak valid']);
+            exit;
+        }
+        $pdo->prepare("UPDATE {$table} SET deleted_at = NOW() WHERE id = ?")->execute([$id]);
+        write_audit((int)$user['id'], 'soft_delete', $table, $id, []);
+        echo json_encode(['ok' => true]);
+        exit;
+    }
+
+    if ($action === 'revenue') {
+        $mode = $_GET['mode'] ?? 'batch'; // batch | month | year
+        $batchId = (int)($_GET['batch_id'] ?? 0);
+
+        if ($mode === 'batch') {
+            $sql = "
+                SELECT b.id, b.code AS label, b.origin_city,
+                       COALESCE(SUM(ord_sum.billable_total_idr), 0) AS estimated_sales_idr,
+                       COALESCE(SUM(ord_sum.paid_amount_idr), 0) AS paid_idr,
+                       COALESCE(SUM(GREATEST(ord_sum.billable_total_idr - ord_sum.paid_amount_idr, 0)), 0) AS unpaid_idr,
+                       COALESCE((SELECT SUM(pi.total_buy_idr) FROM purchasing_items pi WHERE pi.batch_id = b.id), 0) AS purchasing_idr,
+                       COALESCE((SELECT SUM(be.amount_idr) FROM batch_expenses be WHERE be.batch_id = b.id AND be.deleted_at IS NULL), 0) AS expenses_idr
+                FROM batches b
+                LEFT JOIN (
+                    SELECT o.id, o.batch_id, o.paid_amount_idr,
+                           COALESCE((SELECT SUM(oi.qty_ordered * oi.sell_price_snapshot_idr) FROM order_items oi WHERE oi.order_id = o.id AND oi.deleted_at IS NULL AND oi.item_status != 'out_of_stock'), 0) AS billable_total_idr
+                    FROM orders o
+                    WHERE o.deleted_at IS NULL AND o.status != 'cancelled'
+                ) ord_sum ON ord_sum.batch_id = b.id
+                WHERE b.deleted_at IS NULL
+                " . ($batchId > 0 ? " AND b.id = ?" : "") . "
+                GROUP BY b.id, b.code, b.origin_city
+                ORDER BY b.id DESC
+            ";
+            $stmt = $pdo->prepare($sql);
+            $batchId > 0 ? $stmt->execute([$batchId]) : $stmt->execute();
+            $rows = $stmt->fetchAll();
+        } else {
+            $fmt = $mode === 'year' ? '%Y' : '%Y-%m';
+            $sql = "
+                SELECT DATE_FORMAT(o.created_at, '{$fmt}') AS label,
+                       COALESCE(SUM(ord_sum.billable_total_idr), 0) AS estimated_sales_idr,
+                       COALESCE(SUM(o.paid_amount_idr), 0) AS paid_idr,
+                       COALESCE(SUM(GREATEST(ord_sum.billable_total_idr - o.paid_amount_idr, 0)), 0) AS unpaid_idr,
+                       0 AS purchasing_idr,
+                       0 AS expenses_idr
+                FROM orders o
+                JOIN (
+                    SELECT o2.id,
+                           COALESCE((SELECT SUM(oi.qty_ordered * oi.sell_price_snapshot_idr) FROM order_items oi WHERE oi.order_id = o2.id AND oi.deleted_at IS NULL AND oi.item_status != 'out_of_stock'), 0) AS billable_total_idr
+                    FROM orders o2
+                    WHERE o2.deleted_at IS NULL AND o2.status != 'cancelled'
+                ) ord_sum ON ord_sum.id = o.id
+                WHERE o.deleted_at IS NULL AND o.status != 'cancelled'
+                GROUP BY label
+                ORDER BY label DESC
+            ";
+            $rows = $pdo->query($sql)->fetchAll();
+        }
+
+        foreach ($rows as &$r) {
+            $r['net_profit_idr'] = (float)$r['estimated_sales_idr'] - (float)$r['purchasing_idr'] - (float)$r['expenses_idr'];
+        }
+        echo json_encode(['ok' => true, 'rows' => $rows]);
+        exit;
+    }
+
     http_response_code(400);
-    echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+    echo json_encode(['ok' => false, 'error' => 'Action tidak dikenal']);
+} catch (Throwable $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
+    http_response_code(500);
+    echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
 }
