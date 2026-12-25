@@ -256,6 +256,7 @@
           <div class="bg-white border border-zinc-200 rounded-xl p-5">
             <h3 class="text-sm font-semibold mb-4">Buat Order Baru (Langsung ke MySQL)</h3>
             <form onsubmit="submitOrder(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+              <input type="hidden" id="oProdId" value="">
               <div><label class="block font-medium mb-1">Customer *</label>
                 <select id="oCust" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg">
                   <option value="">-- Pilih Customer --</option>
@@ -268,6 +269,17 @@
                 </select>
               </div>
               <div><label class="block font-medium mb-1">Tanggal Order *</label><input id="oDate" type="date" value="${new Date().toISOString().split('T')[0]}" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
+              <div class="sm:col-span-2 lg:col-span-3 relative">
+                <label class="block font-medium mb-1">Cari & Pilih dari Product Master (SKU / Nama Produk)</label>
+                <div class="flex flex-col sm:flex-row gap-2">
+                  <input id="oProdSearch" type="text" placeholder="Ketik SKU (misal: SKU-12345) atau Nama Produk..." oninput="filterOrderProductRecommendations()" onfocus="filterOrderProductRecommendations()" autocomplete="off" class="flex-1 px-3 py-2 border border-zinc-300 rounded-lg bg-zinc-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-black">
+                  <select id="oProdSelect" onchange="selectOrderProductById(this.value)" class="sm:w-80 px-3 py-2 border border-zinc-300 rounded-lg bg-white">
+                    <option value="">-- Pilih Rekomendasi Product Master --</option>
+                    ${db.products.map(p => `<option value="${p.id}">[${p.sku}] ${p.name}${p.variant ? ` (${p.variant})` : ''} - ${formatIDR(p.sell_price_idr)}</option>`).join('')}
+                  </select>
+                </div>
+                <div id="oProdSuggestBox" class="hidden absolute left-0 right-0 sm:right-80 mt-1 bg-white border border-zinc-200 rounded-lg shadow-lg max-h-56 overflow-y-auto z-30 divide-y divide-zinc-100"></div>
+              </div>
               <div><label class="block font-medium mb-1">Nama Produk *</label><input id="oProd" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
               <div><label class="block font-medium mb-1">Varian</label><input id="oVar" class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
               <div><label class="block font-medium mb-1">Qty *</label><input id="oQty" type="number" min="1" value="1" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
@@ -297,12 +309,61 @@
         </div>`;
     }
 
+    function filterOrderProductRecommendations() {
+      const searchEl = document.getElementById('oProdSearch');
+      const box = document.getElementById('oProdSuggestBox');
+      if (!searchEl || !box) return;
+      const q = searchEl.value.trim().toLowerCase();
+      if (!q) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      const matches = db.products.filter(p =>
+        (p.sku || '').toLowerCase().includes(q) ||
+        (p.name || '').toLowerCase().includes(q) ||
+        (p.variant || '').toLowerCase().includes(q)
+      );
+      if (!matches.length) {
+        box.innerHTML = '<div class="px-3 py-2.5 text-xs text-zinc-400">Produk / SKU tidak ditemukan di Product Master.</div>';
+        box.classList.remove('hidden');
+        return;
+      }
+      box.innerHTML = matches.slice(0, 10).map(p => `
+        <button type="button" onclick="selectOrderProductById('${p.id}')" class="w-full text-left px-3 py-2 hover:bg-zinc-50 flex items-center justify-between gap-2 text-xs">
+          <div class="min-w-0">
+            <div class="font-medium text-zinc-900 truncate"><span class="font-mono text-[10px] text-zinc-500 mr-1.5">[${p.sku}]</span>${p.name}</div>
+            <div class="text-[10px] text-zinc-500">${p.variant || 'Standard'} • ${p.weight_gram}g</div>
+          </div>
+          <span class="font-semibold text-zinc-900 shrink-0">${formatIDR(p.sell_price_idr)}</span>
+        </button>
+      `).join('');
+      box.classList.remove('hidden');
+    }
+
+    function selectOrderProductById(productId) {
+      const box = document.getElementById('oProdSuggestBox');
+      if (box) box.classList.add('hidden');
+      const p = db.products.find(x => x.id === productId);
+      if (!p) {
+        document.getElementById('oProdId').value = '';
+        return;
+      }
+      document.getElementById('oProdId').value = p.id;
+      document.getElementById('oProdSelect').value = p.id;
+      document.getElementById('oProdSearch').value = `[${p.sku}] ${p.name}`;
+      document.getElementById('oProd').value = p.name || '';
+      document.getElementById('oVar').value = p.variant || '';
+      document.getElementById('oPrice').value = Number(p.sell_price_idr) || 0;
+    }
+
     async function submitOrder(e) {
       e.preventDefault();
       try {
         await apiRequest('save_order', {
           customerId: document.getElementById('oCust').value,
           batchId: document.getElementById('oBatch').value,
+          productId: document.getElementById('oProdId').value || null,
           orderDate: document.getElementById('oDate').value,
           productName: document.getElementById('oProd').value,
           variant: document.getElementById('oVar').value,

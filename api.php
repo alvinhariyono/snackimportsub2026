@@ -133,15 +133,17 @@ try {
             if ($actorRole !== 'OWNER') throw new Exception('Akses ditolak.');
             $id = genId('ORD');
             $orderNum = 'ORD-' . date('Ymd') . '-' . rand(100, 999);
+            $productId = !empty($input['productId']) ? $input['productId'] : null;
             $stmt = $pdo->prepare("
-                INSERT INTO orders (id, order_number, customer_id, batch_id, order_date, product_name, variant, qty, unit_price_idr, note, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Order Aktif')
+                INSERT INTO orders (id, order_number, customer_id, batch_id, product_id, order_date, product_name, variant, qty, unit_price_idr, note, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Order Aktif')
             ");
             $stmt->execute([
                 $id,
                 $orderNum,
                 $input['customerId'],
                 $input['batchId'],
+                $productId,
                 $input['orderDate'] ?? date('Y-m-d'),
                 trim($input['productName']),
                 trim($input['variant'] ?? ''),
