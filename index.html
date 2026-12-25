@@ -533,8 +533,12 @@
       return `
         <div class="space-y-6">
           <div class="bg-white border border-zinc-200 rounded-xl p-5">
-            <h3 class="text-sm font-semibold mb-4">Tambah Produk Master (Langsung ke MySQL)</h3>
+            <div class="flex items-center justify-between mb-4">
+              <h3 id="pFormTitle" class="text-sm font-semibold">Tambah Produk Master (Langsung ke MySQL)</h3>
+              <button type="button" id="pCancelBtn" onclick="resetProductForm()" class="hidden px-3 py-1 text-xs font-medium border border-zinc-300 rounded-lg hover:bg-zinc-100">Batal Edit</button>
+            </div>
             <form onsubmit="submitProduct(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+              <input type="hidden" id="pId" value="">
               <div><label class="block font-medium mb-1">Nama Produk *</label><input id="pName" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
               <div><label class="block font-medium mb-1">Varian</label><input id="pVar" placeholder="Original" class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
               <div><label class="block font-medium mb-1">Mata Uang</label><select id="pCur" class="w-full px-3 py-2 border border-zinc-300 rounded-lg"><option>JPY</option><option>CNY</option><option>THB</option><option>IDR</option></select></div>
@@ -549,47 +553,133 @@
               </div>
               <div class="sm:col-span-2 lg:col-span-4 flex items-center justify-between gap-4 pt-1">
                 <img id="pImgPreview" src="" alt="Preview" class="hidden w-14 h-14 object-cover rounded-lg border border-zinc-200">
-                <button type="submit" class="ml-auto px-5 py-2.5 bg-black text-white font-medium rounded-lg hover:bg-zinc-800">+ Simpan</button>
+                <button type="submit" id="pSubmitBtn" class="ml-auto px-5 py-2.5 bg-black text-white font-medium rounded-lg hover:bg-zinc-800">+ Simpan</button>
               </div>
             </form>
           </div>
           <div class="bg-white border border-zinc-200 rounded-xl p-5 overflow-x-auto">
-            <table class="w-full text-left text-xs min-w-[650px]">
-              <thead class="border-b border-zinc-200 text-zinc-500"><tr><th class="py-2">Foto</th><th>SKU</th><th>Produk</th><th>Modal Asli</th><th>Kurs</th><th>Modal IDR</th><th>Harga Jual</th><th>Berat</th></tr></thead>
+            <h3 class="text-sm font-semibold mb-3">Daftar Produk Master (${db.products.length})</h3>
+            <table class="w-full text-left text-xs min-w-[700px]">
+              <thead class="border-b border-zinc-200 text-zinc-500"><tr><th class="py-2 pr-3">Foto</th><th class="pr-3">SKU</th><th class="pr-3">Produk</th><th class="pr-3">Modal Asli</th><th class="pr-3">Kurs</th><th class="pr-3">Modal IDR</th><th class="pr-3">Harga Jual</th><th class="pr-3">Berat</th><th class="text-right">Aksi</th></tr></thead>
               <tbody class="divide-y divide-zinc-100">
                 ${db.products.length ? db.products.map(p => `
                   <tr class="hover:bg-zinc-50">
-                    <td class="py-2">
+                    <td class="py-2 pr-3">
                       ${p.image_url ? `<img src="${p.image_url}" alt="${p.name}" class="w-10 h-10 object-cover rounded-lg border border-zinc-200">` : `<div class="w-10 h-10 rounded-lg bg-zinc-100 border border-zinc-200 flex items-center justify-center text-[9px] text-zinc-400">No Img</div>`}
                     </td>
-                    <td class="py-2.5 font-mono text-[11px]">${p.sku}</td>
-                    <td class="font-medium">${p.name} (${p.variant})</td>
-                    <td>${p.cost_original} ${p.currency}</td>
-                    <td>${p.manual_rate}</td>
-                    <td>${formatIDR(p.cost_idr)}</td>
-                    <td class="font-semibold">${formatIDR(p.sell_price_idr)}</td>
-                    <td>${p.weight_gram}g</td>
-                  </tr>`).join('') : '<tr><td colspan="8" class="py-6 text-center text-zinc-400">Belum ada produk di database.</td></tr>'}
+                    <td class="py-2.5 pr-3 font-mono text-[11px]">${p.sku}</td>
+                    <td class="pr-3 font-medium">${p.name} (${p.variant})</td>
+                    <td class="pr-3">${p.cost_original} ${p.currency}</td>
+                    <td class="pr-3">${p.manual_rate}</td>
+                    <td class="pr-3">${formatIDR(p.cost_idr)}</td>
+                    <td class="pr-3 font-semibold">${formatIDR(p.sell_price_idr)}</td>
+                    <td class="pr-3">${p.weight_gram}g</td>
+                    <td class="text-right whitespace-nowrap">
+                      <button onclick="editProduct('${p.id}')" class="px-2.5 py-1 border border-zinc-300 rounded hover:bg-zinc-100 font-medium">Edit</button>
+                      <button onclick="confirmDeleteProduct('${p.id}', '${(p.name || '').replace(/'/g, "\\'")}')" class="ml-1.5 px-2.5 py-1 border border-red-200 text-red-600 rounded hover:bg-red-50 font-medium">Hapus</button>
+                    </td>
+                  </tr>`).join('') : '<tr><td colspan="9" class="py-6 text-center text-zinc-400">Belum ada produk di database.</td></tr>'}
               </tbody>
             </table>
           </div>
         </div>`;
     }
 
+    function editProduct(id) {
+      const p = db.products.find(x => x.id === id);
+      if (!p) return;
+      compressedProductImage = '';
+      document.getElementById('pId').value = p.id;
+      document.getElementById('pName').value = p.name || '';
+      document.getElementById('pVar').value = p.variant || '';
+      document.getElementById('pCur').value = p.currency || 'JPY';
+      document.getElementById('pWeight').value = p.weight_gram || '';
+      document.getElementById('pCost').value = p.cost_original || '';
+      document.getElementById('pRate').value = p.manual_rate || '';
+      document.getElementById('pSell').value = p.sell_price_idr || 0;
+      document.getElementById('pImg').value = '';
+      document.getElementById('pImgInfo').textContent = p.image_url ? 'Biarkan kosong jika tidak ingin mengganti foto.' : '';
+      const previewEl = document.getElementById('pImgPreview');
+      if (p.image_url) {
+        previewEl.src = p.image_url;
+        previewEl.classList.remove('hidden');
+      } else {
+        previewEl.classList.add('hidden');
+      }
+      document.getElementById('pFormTitle').textContent = `Edit Produk: ${p.name} (${p.sku})`;
+      document.getElementById('pSubmitBtn').textContent = 'Simpan Perubahan';
+      document.getElementById('pCancelBtn').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function resetProductForm() {
+      compressedProductImage = '';
+      document.getElementById('pId').value = '';
+      document.getElementById('pName').value = '';
+      document.getElementById('pVar').value = '';
+      document.getElementById('pCur').value = 'JPY';
+      document.getElementById('pWeight').value = '';
+      document.getElementById('pCost').value = '';
+      document.getElementById('pRate').value = '';
+      document.getElementById('pSell').value = 0;
+      document.getElementById('pImg').value = '';
+      document.getElementById('pImgInfo').textContent = '';
+      document.getElementById('pImgPreview').classList.add('hidden');
+      document.getElementById('pFormTitle').textContent = 'Tambah Produk Master (Langsung ke MySQL)';
+      document.getElementById('pSubmitBtn').textContent = '+ Simpan';
+      document.getElementById('pCancelBtn').classList.add('hidden');
+    }
+
+    function confirmDeleteProduct(id, name) {
+      const existing = document.getElementById('deleteProductModal');
+      if (existing) existing.remove();
+      const modal = document.createElement('div');
+      modal.id = 'deleteProductModal';
+      modal.className = 'fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4';
+      modal.innerHTML = `
+        <div class="bg-white rounded-xl shadow-xl border border-zinc-200 max-w-sm w-full p-5">
+          <h4 class="text-sm font-bold text-zinc-900 mb-2">Hapus Virtual Produk?</h4>
+          <p class="text-xs text-zinc-600 mb-4">Produk <b>${name}</b> akan disembunyikan dari daftar aktif (soft delete), namun riwayat order tetap aman tersimpan di database MySQL.</p>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="document.getElementById('deleteProductModal').remove()" class="px-3 py-1.5 text-xs font-medium border border-zinc-300 rounded-lg hover:bg-zinc-100">Batal</button>
+            <button type="button" onclick="executeDeleteProduct('${id}')" class="px-3 py-1.5 text-xs font-medium bg-red-600 text-white rounded-lg hover:bg-red-700">Ya, Hapus</button>
+          </div>
+        </div>`;
+      document.body.appendChild(modal);
+    }
+
+    async function executeDeleteProduct(id) {
+      const modal = document.getElementById('deleteProductModal');
+      if (modal) modal.remove();
+      try {
+        await apiRequest('delete_product', { id });
+        showToast('Produk berhasil dihapus secara virtual (soft delete).');
+        await loadAllData();
+      } catch (err) { showToast(err.message, 'error'); }
+    }
+
     async function submitProduct(e) {
       e.preventDefault();
+      const id = document.getElementById('pId').value.trim();
+      const payload = {
+        id,
+        name: document.getElementById('pName').value.trim(),
+        variant: document.getElementById('pVar').value.trim() || 'Standard',
+        currency: document.getElementById('pCur').value,
+        weightGram: Number(document.getElementById('pWeight').value),
+        costOriginal: Number(document.getElementById('pCost').value),
+        manualRate: Number(document.getElementById('pRate').value),
+        sellPriceIdr: Number(document.getElementById('pSell').value) || 0,
+        imageBase64: compressedProductImage || '',
+      };
       try {
-        await apiRequest('save_product', {
-          name: document.getElementById('pName').value.trim(),
-          variant: document.getElementById('pVar').value.trim() || 'Standard',
-          currency: document.getElementById('pCur').value,
-          weightGram: Number(document.getElementById('pWeight').value),
-          costOriginal: Number(document.getElementById('pCost').value),
-          manualRate: Number(document.getElementById('pRate').value),
-          sellPriceIdr: Number(document.getElementById('pSell').value) || 0,
-          imageBase64: compressedProductImage || '',
-        });
-        showToast('Produk & foto terkompresi berhasil disimpan!');
+        if (id) {
+          await apiRequest('update_product', payload);
+          showToast('Data produk berhasil diperbarui di MySQL!');
+        } else {
+          await apiRequest('save_product', payload);
+          showToast('Produk & foto terkompresi berhasil disimpan!');
+        }
         await loadAllData();
       } catch (err) { showToast(err.message, 'error'); }
     }
