@@ -292,6 +292,7 @@ $user = current_user();
         <h3 id="custFormTitle" style="margin-top:0">Tambah Customer Baru</h3>
         <input type="hidden" id="cId" value="0">
         <div class="row">
+          <input id="custSearch" placeholder="Cari ID, nama, kota, atau catatan..." style="max-width:280px" oninput="renderCustomersTable()">
           <input id="cName" placeholder="Nama Customer">
           <input id="cCity" placeholder="Kota">
           <input id="cAddr" placeholder="Alamat">
