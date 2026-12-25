@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 define('DB_HOST', 'localhost');
@@ -7,7 +8,8 @@ define('DB_NAME', 'u876476966_snackimportsub');
 define('DB_USER', 'u876476966_snackimportsub');
 define('DB_PASS', '#Ines1234567890');
 
-function db(): PDO {
+function db(): PDO
+{
     static $pdo = null;
     if ($pdo instanceof PDO) {
         return $pdo;
