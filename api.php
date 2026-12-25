@@ -1,5 +1,4 @@
 <?php
-
 /**
  * BACKEND API — SNACKIMPORTSUBB ADMIN WEBSITE 2027 (DIRECT MYSQL)
  * Host: localhost | Port: 3306 | DB: u876476966_snackimportsub
@@ -41,14 +40,12 @@ $action = $_GET['action'] ?? '';
 $input  = json_decode(file_get_contents('php://input'), true) ?? [];
 $role   = $_SERVER['HTTP_X_ACTOR_ROLE'] ?? ($input['actor_role'] ?? 'EMPLOYEE');
 
-function writeAuditLog(PDO $pdo, string $role, string $actionText): void
-{
+function writeAuditLog(PDO $pdo, string $role, string $actionText): void {
     $stmt = $pdo->prepare("INSERT INTO audit_logs (id, actor_role, action) VALUES (?, ?, ?)");
     $stmt->execute(['LOG-' . uniqid(), $role, $actionText]);
 }
 
-function requireOwner(string $role): void
-{
+function requireOwner(string $role): void {
     if ($role !== 'OWNER') {
         http_response_code(403);
         echo json_encode(['success' => false, 'message' => 'Akses ditolak. Hanya OWNER yang diizinkan.']);
@@ -58,11 +55,11 @@ function requireOwner(string $role): void
 
 try {
     switch ($action) {
-            // --- AMBIL SELURUH DATA LANGSUNG DARI MYSQL ---
+        // --- AMBIL SELURUH DATA LANGSUNG DARI MYSQL ---
         case 'get_all':
             $data = [
                 'batches'   => $pdo->query("SELECT * FROM batches ORDER BY created_at DESC")->fetchAll(),
-                'customers' => $pdo->query("SELECT * FROM customers ORDER BY created_at DESC")->fetchAll(),
+                'customers' => $pdo->query("SELECT * FROM customers WHERE is_active = 1 ORDER BY created_at DESC")->fetchAll(),
                 'products'  => $pdo->query("SELECT * FROM products ORDER BY created_at DESC")->fetchAll(),
                 'orders'    => $pdo->query("SELECT o.*, c.name AS customer_name FROM orders o LEFT JOIN customers c ON o.customer_id = c.id ORDER BY o.created_at DESC")->fetchAll(),
                 'purchases' => $pdo->query("SELECT * FROM purchases ORDER BY created_at DESC")->fetchAll(),
@@ -70,7 +67,7 @@ try {
                 'packings'  => $pdo->query("SELECT * FROM packings ORDER BY updated_at DESC")->fetchAll(),
                 'shippings' => $pdo->query("SELECT * FROM shippings ORDER BY created_at DESC")->fetchAll(),
                 'invoices'  => $pdo->query("SELECT * FROM invoices ORDER BY created_at DESC")->fetchAll(),
-                'hppHistory' => $pdo->query("SELECT * FROM hpp_per_kg_history ORDER BY created_at DESC")->fetchAll(),
+                'hppHistory'=> $pdo->query("SELECT * FROM hpp_per_kg_history ORDER BY created_at DESC")->fetchAll(),
                 'auditLogs' => $pdo->query("SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 50")->fetchAll(),
             ];
             echo json_encode(['success' => true, 'data' => $data]);
@@ -144,6 +141,19 @@ try {
                 $input['id']
             ]);
             writeAuditLog($pdo, $role, "Memperbarui data Customer {$input['id']} ({$input['name']} - $category)");
+            echo json_encode(['success' => true, 'id' => $input['id']]);
+            break;
+
+        case 'delete_customer':
+            requireOwner($role);
+            if (empty($input['id'])) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'ID customer tidak ditemukan.']);
+                exit;
+            }
+            $stmt = $pdo->prepare("UPDATE customers SET is_active = 0 WHERE id = ?");
+            $stmt->execute([$input['id']]);
+            writeAuditLog($pdo, $role, "Menghapus secara virtual (soft delete) Customer {$input['id']}");
             echo json_encode(['success' => true, 'id' => $input['id']]);
             break;
 
