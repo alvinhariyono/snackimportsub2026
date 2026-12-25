@@ -329,37 +329,122 @@
       return `
         <div class="space-y-6">
           <div class="bg-white border border-zinc-200 rounded-xl p-5">
-            <h3 class="text-sm font-semibold mb-4">Tambah Customer (Langsung ke MySQL)</h3>
-            <form onsubmit="submitCustomer(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+            <div class="flex items-center justify-between mb-4">
+              <h3 id="cFormTitle" class="text-sm font-semibold">Tambah Customer (Langsung ke MySQL)</h3>
+              <button type="button" id="cCancelBtn" onclick="resetCustomerForm()" class="hidden px-3 py-1 text-xs font-medium border border-zinc-300 rounded-lg hover:bg-zinc-100">Batal Edit</button>
+            </div>
+            <form onsubmit="submitCustomer(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+              <input type="hidden" id="cId" value="">
               <div><label class="block font-medium mb-1">Nama Customer *</label><input id="cName" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
               <div><label class="block font-medium mb-1">Nomor WhatsApp *</label><input id="cWa" required class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
               <div><label class="block font-medium mb-1">Kota</label><input id="cCity" class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></div>
-              <div class="sm:col-span-2 lg:col-span-3"><label class="block font-medium mb-1">Alamat Lengkap</label><textarea id="cAddr" rows="2" class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></textarea></div>
-              <div class="sm:col-span-2 lg:col-span-3 flex justify-end"><button type="submit" class="px-5 py-2.5 bg-black text-white font-medium rounded-lg hover:bg-zinc-800">+ Simpan Customer</button></div>
+              <div>
+                <label class="block font-medium mb-1">Kategori Customer</label>
+                <select id="cCat" class="w-full px-3 py-2 border border-zinc-300 rounded-lg bg-white">
+                  <option value="Reguler">Reguler</option>
+                  <option value="Priority">Priority</option>
+                </select>
+              </div>
+              <div class="sm:col-span-2 lg:col-span-2">
+                <label class="block font-medium mb-1">Deskripsi / Catatan Customer</label>
+                <textarea id="cNote" rows="2" placeholder="Contoh: Suka snack Jepang, kirim pakai bubble wrap tebal..." class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></textarea>
+              </div>
+              <div id="cAddrWrapper" class="sm:col-span-2 lg:col-span-2">
+                <label class="block font-medium mb-1">Alamat Lengkap (Untuk Customer Baru)</label>
+                <textarea id="cAddr" rows="2" class="w-full px-3 py-2 border border-zinc-300 rounded-lg"></textarea>
+              </div>
+              <div class="sm:col-span-2 lg:col-span-4 flex justify-end">
+                <button type="submit" id="cSubmitBtn" class="px-5 py-2.5 bg-black text-white font-medium rounded-lg hover:bg-zinc-800">+ Simpan Customer</button>
+              </div>
             </form>
           </div>
           <div class="bg-white border border-zinc-200 rounded-xl p-5 overflow-x-auto">
             <h3 class="text-sm font-semibold mb-3">Database Customer (${db.customers.length})</h3>
-            <table class="w-full text-left text-xs min-w-[500px]">
-              <thead class="border-b border-zinc-200 text-zinc-500"><tr><th class="py-2">ID</th><th>Nama</th><th>WhatsApp</th><th>Kota</th></tr></thead>
+            <table class="w-full text-left text-xs min-w-[650px]">
+              <thead class="border-b border-zinc-200 text-zinc-500">
+                <tr>
+                  <th class="py-2 pr-3">ID</th>
+                  <th class="pr-3">Nama</th>
+                  <th class="pr-3">WhatsApp</th>
+                  <th class="pr-3">Kota</th>
+                  <th class="pr-3">Kategori</th>
+                  <th class="pr-3">Deskripsi / Catatan</th>
+                  <th class="text-right">Aksi</th>
+                </tr>
+              </thead>
               <tbody class="divide-y divide-zinc-100">
-                ${db.customers.length ? db.customers.map(c => `<tr><td class="py-2.5 font-mono text-[11px]">${c.id}</td><td class="font-medium">${c.name}</td><td>${c.whatsapp}</td><td>${c.city || '-'}</td></tr>`).join('') : '<tr><td colspan="4" class="py-6 text-center text-zinc-400">Belum ada customer di database.</td></tr>'}
+                ${db.customers.length ? db.customers.map(c => `
+                  <tr class="hover:bg-zinc-50">
+                    <td class="py-2.5 pr-3 font-mono text-[11px] text-zinc-600">${c.id}</td>
+                    <td class="pr-3 font-medium text-zinc-900">${c.name}</td>
+                    <td class="pr-3">${c.whatsapp}</td>
+                    <td class="pr-3">${c.city || '-'}</td>
+                    <td class="pr-3">
+                      <span class="px-2 py-0.5 rounded-full text-[11px] font-medium ${c.category === 'Priority' ? 'bg-black text-white' : 'bg-zinc-100 text-zinc-700'}">
+                        ${c.category || 'Reguler'}
+                      </span>
+                    </td>
+                    <td class="pr-3 max-w-[220px] truncate text-zinc-600" title="${(c.note || '').replace(/"/g, '&quot;')}">${c.note || '-'}</td>
+                    <td class="text-right">
+                      <button onclick="editCustomer('${c.id}')" class="px-2.5 py-1 border border-zinc-300 rounded hover:bg-zinc-100 font-medium">Edit / Update</button>
+                    </td>
+                  </tr>`).join('') : '<tr><td colspan="7" class="py-6 text-center text-zinc-400">Belum ada customer di database.</td></tr>'}
               </tbody>
             </table>
           </div>
         </div>`;
     }
 
+    function editCustomer(id) {
+      const c = db.customers.find(x => x.id === id);
+      if (!c) return;
+      document.getElementById('cId').value = c.id;
+      document.getElementById('cName').value = c.name || '';
+      document.getElementById('cWa').value = c.whatsapp || '';
+      document.getElementById('cCity').value = c.city || '';
+      document.getElementById('cCat').value = c.category === 'Priority' ? 'Priority' : 'Reguler';
+      document.getElementById('cNote').value = c.note || '';
+      document.getElementById('cAddrWrapper').classList.add('hidden');
+      document.getElementById('cFormTitle').textContent = `Update Data Customer: ${c.name} (${c.id})`;
+      document.getElementById('cSubmitBtn').textContent = 'Simpan Perubahan';
+      document.getElementById('cCancelBtn').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function resetCustomerForm() {
+      document.getElementById('cId').value = '';
+      document.getElementById('cName').value = '';
+      document.getElementById('cWa').value = '';
+      document.getElementById('cCity').value = '';
+      document.getElementById('cCat').value = 'Reguler';
+      document.getElementById('cNote').value = '';
+      document.getElementById('cAddr').value = '';
+      document.getElementById('cAddrWrapper').classList.remove('hidden');
+      document.getElementById('cFormTitle').textContent = 'Tambah Customer (Langsung ke MySQL)';
+      document.getElementById('cSubmitBtn').textContent = '+ Simpan Customer';
+      document.getElementById('cCancelBtn').classList.add('hidden');
+    }
+
     async function submitCustomer(e) {
       e.preventDefault();
+      const id = document.getElementById('cId').value.trim();
+      const payload = {
+        id,
+        name: document.getElementById('cName').value.trim(),
+        whatsapp: document.getElementById('cWa').value.trim(),
+        city: document.getElementById('cCity').value.trim(),
+        category: document.getElementById('cCat').value,
+        note: document.getElementById('cNote').value.trim(),
+        address: document.getElementById('cAddr').value.trim(),
+      };
       try {
-        await apiRequest('save_customer', {
-          name: document.getElementById('cName').value.trim(),
-          whatsapp: document.getElementById('cWa').value.trim(),
-          city: document.getElementById('cCity').value.trim(),
-          address: document.getElementById('cAddr').value.trim(),
-        });
-        showToast('Customer berhasil disimpan ke MySQL!');
+        if (id) {
+          await apiRequest('update_customer', payload);
+          showToast('Data customer berhasil diperbarui di MySQL!');
+        } else {
+          await apiRequest('save_customer', payload);
+          showToast('Customer berhasil disimpan ke MySQL!');
+        }
         await loadAllData();
       } catch (err) { showToast(err.message, 'error'); }
     }

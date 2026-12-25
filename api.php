@@ -108,14 +108,43 @@ try {
         case 'save_customer':
             requireOwner($role);
             $id = 'CUST-' . strtoupper(uniqid());
-            $stmt = $pdo->prepare("INSERT INTO customers (id, name, whatsapp, city) VALUES (?, ?, ?, ?)");
-            $stmt->execute([$id, $input['name'], $input['whatsapp'], $input['city'] ?? '']);
+            $category = ($input['category'] ?? 'Reguler') === 'Priority' ? 'Priority' : 'Reguler';
+            $stmt = $pdo->prepare("INSERT INTO customers (id, name, whatsapp, city, category, note) VALUES (?, ?, ?, ?, ?, ?)");
+            $stmt->execute([
+                $id,
+                $input['name'],
+                $input['whatsapp'],
+                $input['city'] ?? '',
+                $category,
+                $input['note'] ?? ''
+            ]);
             if (!empty($input['address'])) {
                 $stmtAddr = $pdo->prepare("INSERT INTO customer_addresses (id, customer_id, recipient_name, recipient_phone, full_address, is_default) VALUES (?, ?, ?, ?, ?, 1)");
                 $stmtAddr->execute(['ADDR-' . uniqid(), $id, $input['name'], $input['whatsapp'], $input['address']]);
             }
-            writeAuditLog($pdo, $role, "Menambah Customer {$input['name']}");
+            writeAuditLog($pdo, $role, "Menambah Customer {$input['name']} ($category)");
             echo json_encode(['success' => true, 'id' => $id]);
+            break;
+
+        case 'update_customer':
+            requireOwner($role);
+            if (empty($input['id'])) {
+                http_response_code(400);
+                echo json_encode(['success' => false, 'message' => 'ID customer tidak ditemukan.']);
+                exit;
+            }
+            $category = ($input['category'] ?? 'Reguler') === 'Priority' ? 'Priority' : 'Reguler';
+            $stmt = $pdo->prepare("UPDATE customers SET name = ?, whatsapp = ?, city = ?, category = ?, note = ? WHERE id = ?");
+            $stmt->execute([
+                $input['name'],
+                $input['whatsapp'],
+                $input['city'] ?? '',
+                $category,
+                $input['note'] ?? '',
+                $input['id']
+            ]);
+            writeAuditLog($pdo, $role, "Memperbarui data Customer {$input['id']} ({$input['name']} - $category)");
+            echo json_encode(['success' => true, 'id' => $input['id']]);
             break;
 
         case 'save_product':
